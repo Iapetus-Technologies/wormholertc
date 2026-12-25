@@ -15,7 +15,7 @@ Usage:
     --plan <app-service-plan-name> \
     --app <webapp-name> \
     [--sku <B1|S1|P1v3...>] \
-    [--runtime <NODE:20-lts>] \
+    [--runtime <NODE:22-lts>] \
     [--port <8001>] \
     [--startup-file <node server.js>] \
     [--subscription <subscription-id-or-name>] \
@@ -51,7 +51,7 @@ LOCATION=""
 PLAN_NAME=""
 APP_NAME=""
 SKU="B1"
-RUNTIME="NODE:20-lts"
+RUNTIME="NODE:22-lts"
 PORT="8001"
 STARTUP_FILE="node server.js"
 SUBSCRIPTION=""
@@ -164,7 +164,7 @@ fi
 log "Applying app configuration"
 run_or_echo "az webapp config set --name '$APP_NAME' --resource-group '$RESOURCE_GROUP' --startup-file '$STARTUP_FILE' --web-sockets-enabled true >/dev/null"
 
-# Keep runtime behavior explicit for this codebase (server.js currently binds to a fixed port by default).
+# Pass the configured port through to the Node server.
 run_or_echo "az webapp config appsettings set --name '$APP_NAME' --resource-group '$RESOURCE_GROUP' --settings NODE_ENV=production SCM_DO_BUILD_DURING_DEPLOYMENT=true WEBSITE_RUN_FROM_PACKAGE=1 PORT='$PORT' WEBSITES_PORT='$PORT' >/dev/null"
 
 PACKAGE_FILE="/tmp/${APP_NAME}-$(date +%Y%m%d%H%M%S).zip"
@@ -173,9 +173,11 @@ log "Building deployment package: $PACKAGE_FILE"
 if [[ "$DRY_RUN" == "true" ]]; then
   printf "[dry-run] zip -r '%s' . -x '.git/*' 'node_modules/*' '.vscode/*' '*.log'\n" "$PACKAGE_FILE"
 else
+  npm run build
   rm -f "$PACKAGE_FILE"
   zip -r "$PACKAGE_FILE" . \
     -x ".git/*" \
+       ".jcdev-local/*" \
        "node_modules/*" \
        ".vscode/*" \
        "*.log" \
