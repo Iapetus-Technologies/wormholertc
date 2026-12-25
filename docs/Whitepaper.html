@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Wormhole RTC | Product whitepaper and installation guide · 2.0.0</title>
+<meta name="author" content="Iapetus Technologies LLC">
+<style>
+@font-face{font-family:Manrope;src:url(../dist/manrope.woff2);font-weight:200 800}
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;background:#d7dfee;color:#122345;font:500 calc(15.5px - var(--type-reduction))/1.52 Manrope,Arial,sans-serif;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+section{position:relative;width:210mm;height:297mm;margin:18px auto;background:white;break-after:page;padding:62px 64px 72px}
+section:last-child{break-after:auto}
+:root{--type-reduction:0pt}
+@media print{:root{--type-reduction:1pt}section{margin:0}}
+header,footer,.eyebrow,figcaption,.n{font-size:calc(11.4px - var(--type-reduction));letter-spacing:1.5px;text-transform:uppercase;font-weight:800}
+header,footer{display:flex;justify-content:space-between;align-items:center}
+header{padding-bottom:14px;border-bottom:1px solid #cbd6ef;margin-bottom:38px}
+header span{display:flex;align-items:center;gap:9px;letter-spacing:-.25px;text-transform:none;font-size:calc(16px - var(--type-reduction))}
+header img{width:27px}
+footer{position:absolute;bottom:41px;left:64px;right:64px;border-top:1px solid #cbd6ef;padding-top:13px;font-size:calc(10.8px - var(--type-reduction));letter-spacing:.6px;color:#506080}
+.eyebrow,.n,a,header b,figcaption{color:#3054d2}
+a{text-underline-offset:3px}
+h1,h2,h3,p,figure{margin:0}
+h2{font-size:calc(42px - var(--type-reduction));line-height:1.1;letter-spacing:-1.75px;font-weight:800;margin:9px 0 16px}
+h3{font-size:calc(19px - var(--type-reduction));line-height:1.25;letter-spacing:-.5px;margin-bottom:7px;font-weight:800}
+p{color:#354767}
+strong{color:#152649;font-weight:800}
+.lead{font-size:calc(20px - var(--type-reduction));line-height:1.45;letter-spacing:-.38px;margin-bottom:28px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+aside{margin-top:24px;background:#edf3ff;border-left:4px solid #3a5be2;padding:18px 22px;font-size:calc(15px - var(--type-reduction));color:#283e67}
+figure img{width:100%;display:block;border:1px solid #d7dff6;border-radius:15px;box-shadow:0 10px 35px #19376d12}
+figcaption{font-size:calc(10.7px - var(--type-reduction));margin-top:14px;letter-spacing:1px}
+.split{display:grid;grid-template-columns:286px 1fr;gap:36px;align-items:center}
+.split figure img{border:5px solid #142745;border-radius:26px}
+.steps article,.line{margin-top:20px;padding-top:18px;border-top:1px solid #d5dff1}
+.steps article:first-child{margin:0;padding:0;border:0}
+h3 .n{margin-right:10px;font-size:calc(14px - var(--type-reduction))}
+pre,code{font:calc(14.5px - var(--type-reduction))/1.55 'Liberation Mono',monospace}
+pre{background:#102044;color:#dfedff;padding:15px 20px;border-radius:10px;margin:12px 0 16px;white-space:pre-wrap}
+code{background:#edf2ff;color:#15358a;padding:1px 4px}
+.small{font-size:calc(13.2px - var(--type-reduction));color:#526282}
+.strip{background:#edf3ff;display:flex;align-items:center;justify-content:space-around;padding:22px 12px;border-radius:12px;text-align:center;margin:8px 0 29px}
+.strip b{font-size:calc(24px - var(--type-reduction));color:#335de8}
+.strip span{font-size:calc(13px - var(--type-reduction));color:#304670}
+.strip strong{display:block;font-size:calc(16px - var(--type-reduction))}
+#cover{background:radial-gradient(ellipse 65% 43% at 55% 56%,#1a3976,transparent),linear-gradient(160deg,#071730,#0a2045 61%,#08162f);color:white}
+#cover header,#cover footer{border-color:#49648c;color:#dce7ff}
+#cover header{margin-bottom:72px}
+#cover header b,#cover .eyebrow{color:#74f0dc}
+#cover h1{font-size:calc(81px - var(--type-reduction));line-height:1.1;letter-spacing:-4.7px;margin:13px 0 23px;font-weight:800}
+#cover h1 span{color:#8ebaff}
+#cover p{color:#e0eaff;font-size:calc(26px - var(--type-reduction));line-height:1.4;letter-spacing:-.6px}
+#cover svg{width:calc(100% + 128px);margin:0 -64px;display:block}
+#cover .tag{font-size:calc(17px - var(--type-reduction));color:#dfeaff;letter-spacing:0;margin-top:12px}
+#cover footer{text-transform:none}
+.topics{display:flex;justify-content:space-between;gap:12px;margin-top:28px}
+.topics a{font-size:calc(13px - var(--type-reduction));font-weight:800}
+
+#calls article{margin-top:16px;padding-top:15px}
+#calls article:first-child{margin:0;padding:0}
+:is(#privacy,#install,#host,#help){font-size:calc(15px - var(--type-reduction));line-height:1.43}
+:is(#privacy,#install,#host,#help) .steps article+article{margin-top:15px;padding-top:13px}
+:is(#privacy,#install,#host,#help) .lead{font-size:calc(19px - var(--type-reduction));margin-bottom:22px}
+:is(#privacy,#install,#host,#help) aside{font-size:calc(14.5px - var(--type-reduction));margin-top:20px;padding:15px 18px}
+pre{padding:12px 18px;margin:10px 0 12px;line-height:1.42}
+:is(.case,.cloud){font-size:calc(15px - var(--type-reduction));line-height:1.46}
+:is(.case,.cloud) h2{font-size:calc(38px - var(--type-reduction))}
+:is(.case,.cloud) .lead{font-size:calc(18.5px - var(--type-reduction));line-height:1.42;margin-bottom:23px}
+:is(.case,.cloud) h3{margin-top:19px}
+:is(.case,.cloud) p+p{margin-top:11px}
+:is(.case,.cloud) aside{font-size:calc(14px - var(--type-reduction));padding:14px 18px;margin-top:21px}
+:is(.case,.cloud) table{border-collapse:collapse;table-layout:fixed;width:100%;margin:21px 0;font-size:calc(14px - var(--type-reduction));line-height:1.4;text-align:left}
+:is(.case,.cloud) th,:is(.case,.cloud) td{padding:11px 12px;border-bottom:1px solid #d2def4}
+:is(.case,.cloud) thead{background:#142b54;color:white}
+:is(.case,.cloud) tbody tr:nth-child(even){background:#f2f6ff}
+#migration th:first-child{width:21%}
+#migration th:nth-child(2){width:34%}
+.exchange table{margin-bottom:0}
+.exchange th:nth-child(2){width:40%}
+.exchange th:nth-child(2),.exchange td:nth-child(2){text-align:center}
+.exchange td:nth-child(2){color:#2347cb;font-weight:800}
+.exchange b{font-size:calc(18px - var(--type-reduction))}
+.exchange small{display:block;color:#45587a;font-size:calc(12px - var(--type-reduction));font-weight:600}
+.exchange figcaption{font-size:calc(11.8px - var(--type-reduction));text-transform:none;letter-spacing:0;margin:7px 0 0;color:#506080;font-weight:600}
+#lab pre code{font-size:calc(14.1px - var(--type-reduction));color:inherit;background:transparent;padding:0;line-height:1.35}
+#lab pre{line-height:1.32;margin:16px 0}
+#lab .strip{padding:14px 10px;margin-bottom:18px}
+.cloud header{margin-bottom:31px}
+.cloud h2{font-size:calc(37px - var(--type-reduction))}
+.cloud .lead{margin-bottom:20px}
+.cloud table th:first-child{width:26%}
+.cloud .strip{padding:15px;margin:0 0 19px}
+.cloud td,.cloud th{padding:10px}
+.routes{margin:18px 0}
+.routes div{display:grid;grid-template-columns:1.65fr 1fr 25px 1.13fr 25px 1fr;align-items:center;background:#eef4ff;border-bottom:2px solid white;padding:10px 14px;font-size:calc(13px - var(--type-reduction));text-align:center}
+.routes strong{text-align:left}
+.routes div:first-child{background:#142b54;color:white}
+.routes div:first-child strong{color:white}
+.routes b{color:#537eee;font-size:calc(19px - var(--type-reduction))}
+.routes figcaption{text-transform:none;font-size:calc(12px - var(--type-reduction));letter-spacing:0;font-weight:600;color:#43577a;margin-top:7px}
+</style></head><body>
+<section id="cover">
+<header><span>Iapetus Technologies LLC</span><b>Product whitepaper</b></header>
+<div class="eyebrow">Browser communications &nbsp; / &nbsp; Version 2.0.0</div>
+<h1>Wormhole <span>RTC</span></h1>
+<p>One invitation. A private conversation.<br>Chat, calls and file sharing in your browser.</p>
+<svg viewBox="0 0 800 520" role="img" aria-label="Two points connected through the blue and turquoise rings of a wormhole">
+<defs>
+<linearGradient id="r" x1="0" x2="1" y1="0.1" y2="0.7"><stop stop-color="#97fff1"/><stop offset=".3" stop-color="#4bc6ff"/><stop offset=".7" stop-color="#7093ff"/><stop offset="1" stop-color="#ad92ff"/></linearGradient>
+<radialGradient id="s" cx=".3" cy=".2" r=".8"><stop stop-color="#fff"/><stop offset=".5" stop-color="#68eedd"/><stop offset="1" stop-color="#2166dc"/></radialGradient>
+<pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r=".92" fill="#b0ccff" opacity=".29"/></pattern>
+</defs>
+<rect width="800" height="440" y="40" fill="url(#dots)"/>
+<g fill="none" stroke="#72b5ff" transform="rotate(-17 400 260)">
+<ellipse cx="400" cy="260" rx="488" ry="80" stroke-dasharray="4 9"/>
+<ellipse cx="400" cy="260" rx="389" ry="57"/>
+<circle cx="65" cy="289" r="18" fill="url(#s)"/><circle cx="732" cy="230" r="11" fill="url(#s)"/>
+</g>
+<g id="rings" stroke="url(#r)" stroke-width="2.4" fill="none"></g>
+<g fill="#a7f9ff"><path id="spark" d="M0 -13 Q1 -1 12 0 Q1 1 0 13 Q-1 1 -12 0 Q-1 -1 0 -13" transform="translate(166 148)"/><use href="#spark" x="460" y="205"/><circle cx="148" cy="188" r="3"/><circle cx="649" cy="333" r="2"/></g>
+</svg>
+<div class="eyebrow">Inside this guide</div>
+<p class="tag">Features &nbsp; / &nbsp; Installation &nbsp; / &nbsp; Cloud hosting &nbsp; / &nbsp; PQC case study</p>
+<footer>© 2026 Iapetus Technologies LLC <span>December 2026 &nbsp; · &nbsp; 2.0.0 development candidate</span></footer>
+</section>
+<section id="overview" data-topic="The service">
+<div class="eyebrow">At a glance</div>
+<h2>Bring one person into the room</h2>
+<p class="lead">Send a file to a friend, talk through a map or help someone find a setting on their screen. You can do all three in one browser session, without creating an account.</p>
+<figure><img src="screens/welcome.png" alt="The two actions on the desktop welcome screen, Create invitation and Join with code."></figure>
+<div class="grid" style="margin-top:28px">
+<div><h3>For the people connecting</h3><p>Open the same site. One person creates an invitation and the other joins. Neither person needs to install a client, maintain a profile or build a contact list.</p></div>
+<div><h3>For the person hosting</h3><p>Run a small Node.js service on a server you control. It delivers the app and introduces the browsers. The conversation then travels directly between them.</p></div>
+</div>
+<nav class="topics"><a href="#share">03 &nbsp; Share files</a><a href="#calls">04 &nbsp; Call</a><a href="#privacy">05 &nbsp; Privacy</a><a href="#install">06 &nbsp; Install</a><a href="#host">07 &nbsp; Host</a><a href="#cloud">08 &nbsp; Cloud</a><a href="#help">12 &nbsp; Help</a><a href="#migration">13 &nbsp; PQC</a></nav>
+</section>
+<section id="share" data-topic="Chat and file transfers">
+<div class="eyebrow">A first conversation</div>
+<h2>Send the route before you set out</h2>
+<p class="lead">You’ve changed the plan for a weekend walk. Share the updated file and settle the last few details while you’re both online.</p>
+<div class="split">
+<figure><img src="screens/transfer.png" alt="A chat on a phone-sized screen shows the Lake-trail.csv transfer and the Save to device button."><figcaption>File ready to save</figcaption></figure>
+<div class="steps">
+<article><h3><span class="n">01</span>Create an invitation</h3><p>Open the service and select <strong>Create invitation</strong>. Copy the full code and send it privately to your friend through a channel you trust. Keep the page open.</p></article>
+<article><h3><span class="n">02</span>Join within five minutes</h3><p>Your friend opens the same site, selects <strong>Join with code</strong>, pastes the code and chooses <strong>Connect</strong>. Once connected, type a message and press Send.</p></article>
+<article><h3><span class="n">03</span>Offer the file</h3><p>Select the paperclip and choose the updated route. The recipient sees the offer and can accept or decline it.</p></article>
+<article><h3><span class="n">04</span>Save a copy</h3><p>The file is only in the receiving tab. Choose <strong>Save to device</strong> before refreshing or closing it.</p></article>
+</div></div>
+<aside><strong>How long do you have?</strong> The five-minute limit applies to joining. An established conversation can continue after the invitation expires. Both browsers need to stay connected for the transfer.</aside>
+</section>
+<section id="calls" data-topic="Voice, video and screen sharing">
+<div class="eyebrow">When a message needs a conversation</div>
+<h2>Talk through the tricky part</h2>
+<p class="lead">A turn on the map looks ambiguous. Start a call from the chat and share just the map window so you can trace the route together.</p>
+<div class="split" style="grid-template-columns:1fr 286px">
+<div class="steps">
+<article><h3>Choose voice or video</h3><p>Use the phone or camera icon at the top of the chat. The other person can accept or decline. Allow microphone access for voice and camera access for video when prompted.</p></article>
+<article><h3>Choose what to show</h3><p>During a call, select <strong>Share Screen</strong> if available. Pick a tab, window or screen in the browser’s chooser. Close sensitive material first. Stop sharing when you finish.</p></article>
+<article><h3>Adjust the call</h3><p>Mute the microphone, adjust the volume or open settings to select available devices. Network conditions and browser support affect picture and sound.</p></article>
+<article><h3>Stay in the conversation</h3><p>Hang up to return to chat. Refreshing restores chat when possible. Restart calls and unfinished transfers. Choose <strong>Disconnect</strong> to end the session.</p></article>
+</div>
+<figure><img src="screens/incoming.png" alt="An incoming video call with Accept and Decline controls."><figcaption>Incoming video call</figcaption></figure>
+</div>
+<aside><strong>Browser support varies.</strong> Calls require both browsers to support encrypted media processing. If either lacks support, use chat and files. Screen sharing also requires the browser and device to offer screen capture.</aside>
+</section>
+<section id="privacy" data-topic="Privacy and trust">
+<div class="eyebrow">What stays between you</div>
+<h2>Privacy starts with the invitation</h2>
+<p class="lead">Treat the code like a key. Anyone who gets an unused copy could join in place of your intended guest.</p>
+<div class="strip"><span><strong>Your browser</strong>Create a code</span><b>→</b><span><strong>Private handoff</strong>Share outside the app</span><b>→</b><span><strong>Guest’s browser</strong>Paste and connect</span></div>
+<div class="steps">
+<article><h3>Protection is on from the start</h3><p>The browsers combine a random invitation secret with <a href="https://csrc.nist.gov/pubs/fips/203/final">ML-KEM-768</a> for post-quantum key establishment. The app encrypts chat, files, file details and call controls. Calls use <a href="https://www.rfc-editor.org/rfc/rfc9605.html">SFrame</a> encryption to audio, video and shared screens. There is no extra switch to turn on.</p></article>
+<article><h3>The service introduces the browsers</h3><p>The server uses a public room identifier to introduce the browsers. The private part of the code stays with the participants. Once the browsers connect, they close the pairing connection to the server.</p></article>
+<article><h3>You decide what to keep</h3><p>The server keeps no chat archive. For refresh recovery, the tab can save a recovery secret and up to 100 messages in session storage. Reconnection lasts up to 45 seconds. Choose Disconnect before leaving a shared device. Recipients may keep copies.</p></article>
+<article><h3>Know who and what you trust</h3><p>Confirm your guest through a separate trusted channel. Peers and network services may see IP addresses. A compromised host or browser could expose the conversation, so use a trusted site and updated devices.</p></article>
+</div>
+<aside><strong>Security scope for 2.0.0.</strong> This development candidate has passed local functional tests. Independent cryptographic review is pending. The application’s post-quantum key exchange does not guarantee post-quantum HTTPS, certificates or browser transports.</aside>
+</section>
+<section id="install" data-topic="Installation">
+<div class="eyebrow">For the host &nbsp; / &nbsp; Local setup</div>
+<h2>Run your first session locally</h2>
+<p class="lead">Only the host installs the service. Already have a hosted address? Open it in your browser and follow the steps on <a href="#share">page 3</a>.</p>
+<div class="steps">
+<article><h3><span class="n">01</span>Start with the v2 source</h3><p>Install <a href="https://nodejs.org/en/download">Node.js 22</a> with npm. Get the v2 source from the maintainer or the <a href="https://github.com/reiddotcarlisle/wormholertc/releases">releases page</a> when available. Open a terminal in the folder containing <code>package.json</code>.</p>
+<pre>node --version
+npm --version
+node -p "require('./package.json').version"</pre>
+<p>The last command should print <strong>2.0.0</strong>. Version 1 uses incompatible invitation codes.</p></article>
+<article><h3><span class="n">02</span>Install and start</h3>
+<pre>npm ci
+npm start</pre>
+<p>These commands install dependencies, build the browser files and start the server. Keep the terminal open.</p></article>
+<article><h3><span class="n">03</span>Check the result</h3><p>Open <strong>http://localhost:8001/</strong> in two separate windows. Create an invitation in the first window and join from the second. Send a short message in each direction, then offer a small file and save it from the receiving window.</p></article>
+<article><h3><span class="n">04</span>Stop or continue</h3><p>Disconnect, then press <strong>Ctrl+C</strong> in the terminal to stop the server. To restart it, run <code>npm start</code> in the same folder.</p></article>
+</div>
+<aside><strong>Trying this on a phone?</strong> Use the HTTPS setup on the next page. On a phone, localhost points to the phone itself.</aside>
+</section>
+<section id="host" data-topic="Hosting">
+<div class="eyebrow">For the host &nbsp; / &nbsp; Two devices</div>
+<h2>Give both browsers one address</h2>
+<p class="lead">Install Caddy beside Node.js to serve both devices over HTTPS.</p>
+<div class="steps">
+<article><h3><span class="n">01</span>Prepare the machine</h3><p>Point your domain to the server. Install Node.js 22 and <a href="https://caddyserver.com/docs/install">Caddy</a>. Open TCP ports 80 and 443. Block external access to port 8001. Use a single Node process for pairing.</p></article>
+<article><h3><span class="n">02</span>Build and run the app</h3><p>Run these commands in the v2 source folder. For ongoing service, have a process manager run the last command under a dedicated account.</p>
+<pre>npm ci
+npm run build
+node server.js</pre></article>
+<article><h3><span class="n">03</span>Route requests to Node</h3><p>Add this block to your Caddyfile, replacing the example domain with your own. Validate and reload Caddy using your installation’s service commands.</p>
+<pre>rtc.example.org {
+    reverse_proxy 127.0.0.1:8001
+}</pre>
+<p>Caddy manages <a href="https://caddyserver.com/docs/automatic-https">HTTPS certificates and renewal</a>. Its <a href="https://caddyserver.com/docs/caddyfile/directives/reverse_proxy">reverse proxy</a> also carries the WebSocket connection at <code>/v2</code>. Other proxies must preserve Host and forward the HTTPS scheme.</p></article>
+<article><h3><span class="n">04</span>Check from outside</h3><p>Confirm a valid certificate on two devices. Pair, send a file and try a call. Monitor renewal and limit access to the status pages.</p></article>
+</div>
+<aside><strong>Hosting boundary.</strong> The Node service does not issue certificates. Verify TLS at your public endpoint.</aside>
+</section>
+<section id="cloud" class="cloud" data-topic="Cloud deployment  /  1 of 4">
+<div class="eyebrow">Wormhole RTC &nbsp; / &nbsp; Deploying version 2.0.0</div>
+<h2>Both people can reach the site.<br>Can they reach each other?</h2>
+<p class="lead">A traveler on hotel Wi-Fi and a colleague behind a firewall can both open the site. Their browsers still need a route to each other.</p>
+<figure class="routes">
+<div><strong>01 &nbsp; Open and pair</strong><span>Browser A</span><b>↔</b><span>Cloud app</span><b>↔</b><span>Browser B</span></div>
+<div><strong>02 &nbsp; Chat and files</strong><span>Browser A</span><b>↔</b><span>Direct data</span><b>↔</b><span>Browser B</span></div>
+<div><strong>03 &nbsp; Voice and video</strong><span>Browser A</span><b>↔</b><span>Direct media</span><b>↔</b><span>Browser B</span></div>
+<figcaption>Version 2 closes the pairing socket when the data channel opens. Calls use a second WebRTC connection.</figcaption>
+</figure>
+<h3>Choose where the app runs</h3>
+<p>On a virtual machine, run Node.js behind a reverse proxy such as Caddy. On a managed host such as Azure App Service, use the platform’s HTTPS endpoint and enable WebSockets. Deploy the v2 build with browser assets and dependencies. Start it with <code>node server.js</code> and keep the backend port private.</p>
+<h3>Keep both participants in the same room</h3>
+<p>Forward the WebSocket upgrade at <code>/v2</code>. Preserve the public Host and set <code>X-Forwarded-Proto</code> to <code>https</code> at the trusted proxy. Allow five minutes for pairing. Start with one Node process. Each process stores its own rooms, so ordinary per-user session affinity can put two people in different rooms.</p>
+<h3>Choose a region for the right reason</h3>
+<p>Hosting the app near users can speed up page loads and pairing. Once connected, the direct route between the two networks determines call quality. If you add a relay, its location and transit links will also matter.</p>
+<aside><strong>Before scaling out</strong> &nbsp; Route both sockets by room or add a shared room registry and cross-instance message forwarding. Test with two independent clients.</aside>
+</section>
+<section id="networks" class="cloud" data-topic="Cloud deployment  /  2 of 4">
+<div class="eyebrow">Network conditions</div>
+<h2>Where a direct connection can fail</h2>
+<p class="lead">A home router, mobile carrier and corporate VPN can each change which addresses a browser can reach. The result depends on both ends of the conversation.</p>
+<h3>How browsers find a route</h3>
+<p>Network address translation (NAT) lets devices share a public address. A STUN server tells a browser which address and port it sees. The browser offers possible routes, called candidates, and <a href="https://www.rfc-editor.org/rfc/rfc8445.html">Interactive Connectivity Establishment (ICE)</a> tests candidate pairs. A working STUN response alone cannot guarantee that the peer can send packets back.</p>
+<table>
+<thead><tr><th>Example pairing</th><th>What may happen</th><th>What to check</th></tr></thead>
+<tbody>
+<tr><th>Two people on one Wi-Fi network</th><td>A local path can work even without public address discovery.</td><td>Guest networks can isolate devices on the same Wi-Fi.</td></tr>
+<tr><th>Two homes on different providers</th><td>Direct connectivity often works if both routers permit the traffic.</td><td>Check whether both browsers gather candidates and select a pair.</td></tr>
+<tr><th>Mobile data and hotel Wi-Fi</th><td>Carrier-grade NAT, multiple routers or restrictive filtering may prevent a direct route.</td><td>Try a second approved network. A change in outcome helps isolate the cause.</td></tr>
+<tr><th>Managed laptop on a VPN</th><td>Web pages may work while a proxy blocks WebSockets or policy restricts UDP and WebRTC.</td><td>Ask the administrator which services are permitted. A relay cannot override policy.</td></tr>
+</tbody></table>
+<h3>What the current build can do</h3>
+<p>Both the data connection in <code>wormhole-rtc.js</code> and the call connection in <code>index-ui.js</code> use <code>stun:stun.l.google.com:19302</code>. This is an external address-discovery dependency. Neither connection has a TURN relay configured.</p>
+<aside><strong>Operator guidance</strong> &nbsp; Opening more ports on the web server will not create a relay. Users should leave their firewalls enabled and follow their organization’s network policy.</aside>
+</section>
+<section id="relay" class="cloud" data-topic="Cloud deployment  /  3 of 4">
+<div class="eyebrow">Proposed extension &nbsp; / &nbsp; Not included in 2.0.0</div>
+<h2>When the service needs a relay</h2>
+<p class="lead">A <a href="https://www.rfc-editor.org/rfc/rfc8656.html">TURN server</a> gives browsers another route. When direct checks fail, ICE can select a relay candidate and send encrypted traffic through that server.</p>
+<div class="strip"><span><strong>Browser A</strong>Encrypts content</span><b>↔</b><span><strong>TURN service</strong>Forwards packets</span><b>↔</b><span><strong>Browser B</strong>Decrypts content</span></div>
+<h3>What the operator supplies</h3>
+<p>Choose a managed TURN service or run <a href="https://github.com/coturn/coturn/wiki/turnserver">coturn</a> on infrastructure with a reachable public address. A typical installation offers TURN over UDP and TCP on port 3478 and TURN over TLS on TCP 5349. For self-hosting, also allow the configured UDP relay port range and verify that the server advertises reachable relay addresses.</p>
+<p>Some providers offer TURN over TLS on TCP 443. This needs a compatible listener and a valid certificate. An ordinary HTTPS reverse proxy cannot serve TURN by forwarding a URL. A network that permits only HTTP traffic may still reject it.</p>
+<h3>What the application needs</h3>
+<p>Issue short-lived credentials to authorized sessions with quotas and rate limits. Keep provider secrets on the server. Use a shared <a href="https://webrtc.org/getting-started/turn-server">ICE configuration</a> for both peer connections. Plan how a call started long after pairing obtains fresh credentials. The original pairing socket has already closed.</p>
+<p>Limit relay use to approved destinations. Reject anonymous allocations and block access to private infrastructure and cloud metadata services. Monitor allocation failures and bandwidth without storing credentials.</p>
+<h3>What changes for privacy and cost</h3>
+<p>Keep application encryption active on relayed paths. A relay sees network addresses, packet timing and volume. Review provider locations, logging and retention. Budget for traffic in both directions, especially video, screen sharing and large files.</p>
+<aside><strong>Capacity example</strong> &nbsp; If each peer sends 1 Mbit/s through one relay for an hour, the relay sends about 0.9 GB and receives another 0.9 GB, before overhead. Check how the provider meters traffic.</aside>
+</section>
+<section id="field-test" class="cloud" data-topic="Cloud deployment  /  4 of 4">
+<div class="eyebrow">Deployment acceptance test</div>
+<h2>Test the paths separately</h2>
+<p class="lead">Start with two browsers on one machine. Repeat on separate networks before promising connectivity to remote users.</p>
+<h3>A controlled failure in Chromium</h3>
+<p>Two local browsers used simulated cameras. Setting <code>iceTransportPolicy</code> to <code>relay</code> disabled direct routes for one connection type at a time. With the v2 build and Playwright Chromium installed, run <code>node docs/connectivity-lab.cjs</code>.</p>
+<table>
+<thead><tr><th>Browser policy</th><th>Observed result</th><th>What it demonstrates</th></tr></thead>
+<tbody>
+<tr><th>Default for both</th><td>Chat arrived and each browser received video.</td><td>The local direct path worked.</td></tr>
+<tr><th>Relay only for data</th><td>Both browsers received the setup descriptions. No data channel opened.</td><td>Successful signaling can coexist with a failed data path.</td></tr>
+<tr><th>Relay only for calls</th><td>No media path opened. Another chat message arrived.</td><td>Working chat does not establish that calls will connect.</td></tr>
+</tbody></table>
+<p class="small">Both relay-only trials produced zero candidates in the five seconds after description exchange. This simulates an unavailable route. It does not measure a cloud provider, firewall or live TURN service.</p>
+<h3>Repeat with real participants</h3>
+<p>Test home broadband against mobile data, then an approved workplace network. Check HTTPS, the <code>/v2</code> upgrade and pairing. Send a file and save it. Verify two-way sound, video and screen sharing on supported devices. Repeat after switching networks.</p>
+<p>Use browser diagnostics or <a href="https://www.w3.org/TR/webrtc-stats/">WebRTC statistics</a> to identify the selected candidate pair for data and media separately. Record route types and outcomes. Omit IP addresses, invitation codes, credentials and raw session descriptions.</p>
+<aside><strong>After adding TURN</strong> &nbsp; Repeat both relay-only trials. Require a selected relay path and successful content delivery. Restore normal ICE policy and check that direct connections still work.</aside>
+</section>
+<section id="help" data-topic="Help and licensing">
+<div class="eyebrow">Quick reference</div>
+<h2>When a connection needs help</h2>
+<p class="lead">First, confirm that both people opened the same v2 site.</p>
+<div class="steps">
+<article><h3>The invitation didn’t work</h3><p>Keep the inviter’s page open. Copy the complete code, including the <strong>v2.</strong> prefix, with capitalization intact. If it expired or a connection attempt failed, create a new invitation. Never send the code in a public support request.</p></article>
+<article><h3>The page loads but pairing stalls</h3><p>Ask the host to check WebSocket forwarding at <code>/v2</code>. If setup succeeds but the direct connection fails, try another permitted network. Some firewalls block direct WebRTC connections. See the <a href="#networks">network guide on page 9</a>.</p></article>
+<article><h3>The call controls are unavailable</h3><p>Use a current browser on each device. Check camera and microphone permissions and confirm the site uses HTTPS outside localhost. If encrypted calls are unsupported, keep using chat and file transfers.</p></article>
+<article><h3>A file didn’t save</h3><p>Check your browser’s downloads or the folder you chose. Choose <strong>Save to device</strong> or select the filename in chat to download again. If you closed or refreshed the tab without saving, ask the sender to resend it.</p></article>
+<article><h3>The host needs to confirm service health</h3><p>Open <code>/status</code> on the host for uptime and connection counters. Check <code>/api/status</code> for the build version. A connected pair can keep chatting after the signaling sockets close, so those counters do not count ongoing chats.</p></article>
+</div>
+<aside><strong>Personal and commercial use</strong><br>Personal, noncommercial use is free under the <a href="https://spdx.org/licenses/PolyForm-Noncommercial-1.0.0.html">PolyForm Noncommercial License 1.0.0</a>. See LICENSE.md for the full terms. For commercial use, contact <strong>Iapetus Technologies LLC</strong> for a separate license.</aside>
+</section>
+<section id="migration" class="case" data-topic="Engineering case study  /  1 of 3">
+<div class="eyebrow">Wormhole RTC &nbsp; / &nbsp; A post-quantum migration</div>
+<h2>From P-256 to ML-KEM-768</h2>
+<p class="lead">A guest sends “hello” in a browser chat. Which key protects those five letters? The answer changed the scope of the Wormhole RTC migration.</p>
+<h3>Follow the message through version 1</h3>
+<p>The browsers used PBKDF2 and a short invitation code to encrypt their P-256 public keys. Elliptic-curve Diffie–Hellman (ECDH) then established a key to protect the connection details exchanged through the signaling server.</p>
+<p>Once the browsers connected, the chat handler passed “hello” straight to the WebRTC data channel. The browser encrypted it with <a href="https://www.rfc-editor.org/rfc/rfc8831.html">DTLS</a>. The application’s ECDH key never touched the message. Replacing ECDH alone would have changed the setup exchange while leaving chat, files and media on their original paths.</p>
+<table>
+<thead><tr><th>Path</th><th>Version 1</th><th>Version 2.0.0</th></tr></thead>
+<tbody>
+<tr><th>Invitation</th><td>Three words plus a public room number</td><td>Random 256-bit secret and a separate public locator</td></tr>
+<tr><th>Signaling</th><td>P-256 ECDH and one shared AES key</td><td>ML-KEM-768 plus the invitation secret, with a key for each direction</td></tr>
+<tr><th>Chat and files</th><td>WebRTC data channel with DTLS</td><td>Authenticated AES-256-GCM records inside the data channel</td></tr>
+<tr><th>Calls and screen</th><td>Browser-managed DTLS-SRTP</td><td>Encrypted <a href="https://www.rfc-editor.org/rfc/rfc9605.html">SFrame</a> media inside the browser transport</td></tr>
+</tbody></table>
+<h3>What changed for long-term privacy?</h3>
+<p>To protect today’s recorded conversations against future quantum computers, v2 uses a post-quantum key encapsulation mechanism (KEM) to establish secrets. It keeps AES-256-GCM for encryption and SHA-256 for file checks.</p>
+<aside><strong>Migration rule.</strong> Draw a line from each user action to the code that sends its bytes. For every line, identify which key protects the content and where that key came from.</aside>
+</section>
+<section id="handshake" class="case" data-topic="Engineering case study  /  2 of 3">
+<div class="eyebrow">Protocol design</div>
+<h2>Give the two browsers distinct roles</h2>
+<p class="lead">With ECDH, both peers contributed a public key. With ML-KEM, the host creates a key pair, the guest encapsulates a secret and the host decapsulates it.</p>
+<h3>First, agree on who can join</h3>
+<p>The 69-character invitation replaces spoken words with a code to copy. The server receives the public room locator. Participants share the secret privately as a pre-shared key (PSK).</p>
+<figure class="exchange">
+<table aria-label="Application handshake through the signaling server">
+<thead><tr><th>Host browser</th><th>Via the signaling server</th><th>Guest browser</th></tr></thead>
+<tbody>
+<tr><td>Generate a fresh key pair</td><td>Encapsulation key <b>→</b><small>1,184 bytes</small></td><td>Encapsulate to the host key</td></tr>
+<tr><td>Decapsulate and check the guest</td><td><b>←</b> KEM ciphertext<small>1,088 bytes + guest confirmation</small></td><td>Send an encrypted role confirmation</td></tr>
+<tr><td>Confirm the host role</td><td>Host confirmation <b>→</b></td><td>Verify before WebRTC setup</td></tr>
+</tbody></table>
+<figcaption>Raw KEM sizes exclude encoding, confirmations and transport headers.</figcaption>
+</figure>
+<h3>Bind the exchange to this session</h3>
+<p>The app uses <a href="https://www.rfc-editor.org/rfc/rfc9180.html">Hybrid Public Key Encryption (HPKE)</a> in PSK mode. A digest binds the protocol, suite, room and host public key. Encrypted role confirmations prove possession of the session keys. Anyone with an unused invitation can still join.</p>
+<h3>Separate the keys by job</h3>
+<p>HPKE uses HKDF-SHA-384 to export separate secrets for signaling, data and media in each direction. Media labels also identify the call and track kind. The host’s sending key matches the guest’s receiving key. Each direction can start its counter at zero because the keys differ.</p>
+<aside><strong>Standards boundary.</strong> NIST standardized ML-KEM in <a href="https://csrc.nist.gov/pubs/fips/203/final">FIPS 203</a>. The <a href="https://datatracker.ietf.org/doc/draft-ietf-hpke-pq/">post-quantum HPKE binding</a> is an IETF draft. Here, “hybrid” in HPKE refers to combining public-key and symmetric encryption. This application uses ML-KEM alone as its KEM.</aside>
+</section>
+<section id="lab" class="case" data-topic="Engineering case study  /  3 of 3">
+<div class="eyebrow">Hands-on exercise</div>
+<h2>Measure one encrypted message</h2>
+<p class="lead">Run both roles in one Node.js process to measure the application record before WebRTC adds its own overhead.</p>
+<p>With Node.js 22, run <code>npm ci</code> in the v2 project root. Save this as <code>example.mjs</code> beside <code>crypto.mjs</code> and run <code>node example.mjs</code>.</p>
+<pre><code>import { invite, parseInvite, hostKey, session } from './crypto.mjs';
+const token = invite();
+const { publicKey, privateKey } = await hostKey();
+const guest = await session(parseInvite(token), publicKey);
+const host = await session(parseInvite(token), publicKey,
+                           privateKey, guest.enc);
+const message = { type: 'chat', text: 'hello' };
+const record = await guest.data.seal(message);
+console.log(Buffer.byteLength(JSON.stringify(message)));
+console.log(record.byteLength);
+console.log((await host.data.open(record)).text);</code></pre>
+<div class="strip"><span><strong>30 bytes</strong>UTF-8 JSON</span><b>+</b><span><strong>1 byte</strong>Initial header</span><b>+</b><span><strong>16 bytes</strong>Authentication tag</span><b>=</b><span><strong>47 bytes</strong>First record</span></div>
+<h3>Read the result</h3>
+<p>This exercise skips the network and role confirmations. The program prints <strong>30</strong>, <strong>47</strong> and <strong>hello</strong>. The JSON wrapper accounts for 25 bytes. The header grows as the counter increases. The 1,088-byte KEM ciphertext is sent once at setup.</p>
+<h3>Verify the boundaries</h3>
+<p>Run <code>node --test test/crypto.test.mjs</code> to check wrong secrets, tampering, replay and key separation. Install Chromium with <code>npx playwright install chromium</code> and run <code>npm test</code> to include browser pairing, file transfers and calls.</p>
+<aside><strong>Scope.</strong> Version 2 requires post-quantum key establishment for application content. TLS and WebRTC negotiate independently. Independent review of this protocol is still pending.</aside>
+</section>
+<script>
+const rings=document.querySelector('#rings');
+for(let i=0;i<38;i++){
+ const e=document.createElementNS('http://www.w3.org/2000/svg','ellipse');
+ for(const [k,v] of Object.entries({cx:400,cy:260,rx:240-i*3.4,ry:151-i*2.5,transform:'rotate('+(-40+i*2.45)+' 400 260)'}))e.setAttribute(k,v);
+ rings.appendChild(e);
+}
+const pages=document.querySelectorAll('section');
+pages.forEach((page,i)=>{
+ if(!i)return;
+ page.insertAdjacentHTML('afterbegin','<header><span><img src="../assets/mark.svg" alt="">Wormhole RTC</span><b>'+page.dataset.topic+'</b></header>');
+ page.insertAdjacentHTML('beforeend','<footer>© 2026 Iapetus Technologies LLC &nbsp; / &nbsp; 2.0.0 <span>'+String(i+1).padStart(2,'0')+' &nbsp; / &nbsp; '+pages.length+'</span></footer>');
+});
+</script>
+</body></html>
