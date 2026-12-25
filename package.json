@@ -8,7 +8,8 @@
     "start": "node server.js",
     "dev": "npm start",
     "build": "node scripts/build.js",
-    "prestart": "npm run build"
+    "prestart": "npm run build",
+    "pdf": "node scripts/pdf.mjs"
   },
   "keywords": [],
   "author": "Iapetus Technologies LLC",
@@ -23,8 +24,10 @@
     "ws": "^8.18.2"
   },
   "devDependencies": {
+    "@fontsource/roboto-mono": "5.3.1",
     "esbuild": "0.28.2",
     "marked": "18.4.4",
+    "pdf-lib": "1.17.1",
     "playwright": "1.66.1",
     "tailwindcss": "3.4.19"
   }
