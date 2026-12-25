@@ -1,5 +1,5 @@
-// Copyright (c) 2025-2026 Reid Carlisle <reid.carlisle@iapetustech.co>
-// SPDX-License-Identifier: LicenseRef-IapetusTech-Proprietary
+// Copyright (c) 2025-2026 Iapetus Technologies LLC
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // server.js - Wormhole-RTC server entry point
 const express = require('express');
 const http = require('http');
@@ -7,11 +7,19 @@ const WebSocket = require('ws');
 const path = require('path');
 const os = require('os');
 
+if (!require("node:fs").existsSync(path.join(__dirname,"dist","index-ui.js"))) require("./scripts/build");
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ server });
+const wss = new WebSocket.Server({ server, path:'/v2', maxPayload:65536 });
 
-const PORT = 8001;
+const PORT = Number(process.env.PORT || 8001);
+app.use((req,res,next) => {
+    if (!req.path.startsWith('/status')) {
+        res.set('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; media-src 'self' blob:");
+    }
+    res.set('Cache-Control','no-store');
+    next();
+});
 
 let activeWsConnections = 0;
 let totalWsConnections = 0;
@@ -28,6 +36,7 @@ function formatUptime(seconds) {
 function getStatusPayload() {
     return {
         appName: 'Wormhole-RTC',
+        version: require('./package.json').version,
         retentionMode: 'none',
         uptimeSeconds: Math.floor(process.uptime()),
         uptimeHuman: formatUptime(process.uptime()),
@@ -67,115 +76,57 @@ app.get('/status', (req, res) => {
     res.sendFile(path.join(__dirname, 'status.html'));
 });
 
-app.use(express.static(__dirname));
+app.use('/dist', express.static(path.join(__dirname,'dist')));
+app.use('/assets', express.static(path.join(__dirname,'assets')));
+app.get('/app.css', (req,res) => res.sendFile(path.join(__dirname,'app.css')));
 
-console.log('Starting Wormhole-RTC Server...');
-
-// Mailboxes: nameplate -> { clients: Set<WebSocket>, closed: Set<WebSocket>, messages: Array<{phase, body}> }
+// Only the public locator reaches the relay. No message history or late joins.
 const mailboxes = new Map();
-
-wss.on('connection', ws => {
-    ws.nameplate = null;
-    ws.isClosed = false;
-    activeWsConnections += 1;
-    totalWsConnections += 1;
-    console.log('[SERVER] Client connected');
-
-    ws.on('message', message => {
-        let data;
-        try {
-            data = JSON.parse(message.toString());
-        } catch (e) {
-            ws.send(JSON.stringify({ type: 'error', error: 'Invalid JSON' }));
+wss.on('connection', (ws, req) => {
+    activeWsConnections++;
+    totalWsConnections++;
+    let room, bytes = 0, count = 0;
+    const expiry = setTimeout(() => ws.terminate(), 300000);
+    ws.on('close', () => {
+        clearTimeout(expiry);
+        activeWsConnections--;
+        if (room && mailboxes.get(room.id) === room) {
+            mailboxes.delete(room.id);
+            room.peer?.close();
+            room.host?.close();
+        }
+    });
+    ws.on('error', () => ws.terminate());
+    if (activeWsConnections > 2048 || req.headers.origin !==
+        (req.headers['x-forwarded-proto'] === 'https' || req.socket.encrypted ? 'https://' : 'http://') + req.headers.host) {
+        return ws.close(1008);
+    }
+    ws.on('message', (data, binary) => {
+        bytes += data.length;
+        if (binary || ++count > 256 || bytes > 524288) return ws.close(1008);
+        if (!room) {
+            let bind;
+            try { bind = JSON.parse(data.toString()); } catch { return ws.close(1008); }
+            const id = bind?.bind;
+            if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{22}$/.test(id)) return ws.close(1008);
+            // Either side may finish reloading first. Keep recovery rooms
+            // separate from invitations and never accept a second same-role bind.
+            const resuming = bind.resume === true;
+            const key = resuming ? 'resume/' + id : id;
+            const existing = mailboxes.get(key);
+            const role = bind.host ? 'host' : 'peer';
+            if (typeof bind.host !== 'boolean' || existing?.[role] ||
+                (!existing && !resuming && !bind.host)) return ws.close(1008);
+            room = existing || { id: key };
+            room[role] = ws;
+            mailboxes.set(key, room);
+            if (!resuming && bind.host) ws.send('{"bound":true}');
+            if (room.host && room.peer) room.host.send('{"ready":true}');
             return;
         }
-        const { type } = data;
-        if (type === 'bind') {
-            const { nameplate } = data;
-            if (!nameplate || typeof nameplate !== 'string') {
-                ws.send(JSON.stringify({ type: 'error', error: 'Missing or invalid nameplate' }));
-                return;
-            }
-            if (ws.nameplate) {
-                ws.send(JSON.stringify({ type: 'error', error: 'Already bound to a nameplate' }));
-                return;
-            }
-            ws.nameplate = nameplate;
-            if (!mailboxes.has(nameplate)) {
-                mailboxes.set(nameplate, { clients: new Set(), closed: new Set(), messages: [] });
-            }
-            const mailbox = mailboxes.get(nameplate);
-            mailbox.clients.add(ws);
-            console.log(`[SERVER] Client bound to nameplate: ${nameplate}`);
-            // Deliver all buffered messages to this client
-            mailbox.messages.forEach(({ phase, body }) => {
-                if (ws.readyState === WebSocket.OPEN) {
-                    ws.send(JSON.stringify({ type: 'add', phase, body }));
-                }
-            });
-        } else if (type === 'add') {
-            const { phase, body } = data;
-            if (!ws.nameplate) {
-                ws.send(JSON.stringify({ type: 'error', error: 'Not bound to a nameplate' }));
-                return;
-            }
-            if (!phase || typeof phase !== 'string') {
-                ws.send(JSON.stringify({ type: 'error', error: 'Missing or invalid phase' }));
-                return;
-            }
-            // Buffer the message in the mailbox
-            const mailbox = mailboxes.get(ws.nameplate);
-            if (!mailbox) {
-                ws.send(JSON.stringify({ type: 'error', error: 'Mailbox not found' }));
-                return;
-            }
-            mailbox.messages.push({ phase, body });
-            // Relay to all other clients in the same mailbox (not the sender)
-            mailbox.clients.forEach(client => {
-                if (client !== ws && client.readyState === WebSocket.OPEN) {
-                    client.send(JSON.stringify({ type: 'add', phase, body }));
-                }
-            });
-        } else if (type === 'close') {
-            if (!ws.nameplate) {
-                ws.send(JSON.stringify({ type: 'error', error: 'Not bound to a nameplate' }));
-                return;
-            }
-            ws.isClosed = true;
-            const mailbox = mailboxes.get(ws.nameplate);
-            if (mailbox) {
-                mailbox.closed.add(ws);
-                if (mailbox.closed.size === mailbox.clients.size) {
-                    // All clients closed, delete mailbox
-                    mailboxes.delete(ws.nameplate);
-                    console.log(`[SERVER] Mailbox for nameplate ${ws.nameplate} deleted (all clients closed)`);
-                }
-            }
-        } else {
-            ws.send(JSON.stringify({ type: 'error', error: `Unknown message type: ${type}` }));
-        }
-    });
-
-    ws.on('close', () => {
-        if (activeWsConnections > 0) {
-            activeWsConnections -= 1;
-        }
-        if (ws.nameplate) {
-            const mailbox = mailboxes.get(ws.nameplate);
-            if (mailbox) {
-                mailbox.clients.delete(ws);
-                mailbox.closed.delete(ws);
-                if (mailbox.clients.size === 0) {
-                    mailboxes.delete(ws.nameplate);
-                    console.log(`[SERVER] Mailbox for nameplate ${ws.nameplate} deleted (all clients disconnected)`);
-                }
-            }
-        }
-        console.log('[SERVER] Client disconnected');
-    });
-
-    ws.on('error', err => {
-        console.error('[SERVER] WebSocket error:', err);
+        const other = ws === room.host ? room.peer : room.host;
+        if (other?.readyState === WebSocket.OPEN) other.send(data,{binary:false});
+        else ws.close(1008);
     });
 });
 

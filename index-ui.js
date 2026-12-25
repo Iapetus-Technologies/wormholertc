@@ -1,8 +1,7 @@
-// Copyright (c) 2025-2026 Reid Carlisle <reid.carlisle@iapetustech.co>
-// SPDX-License-Identifier: LicenseRef-IapetusTech-Proprietary
+// Copyright (c) 2025-2026 Iapetus Technologies LLC
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // index-ui.js - Modern Wormhole-RTC Messenger UI logic (refactored for new layout)
-import { senderGenerateAndConnect } from './sender.js';
-import { receiverConnect } from './receiver.js';
+import {connect} from './wormhole-rtc.js';
 
 // --- DOM Elements ---
 const chooseMode = document.getElementById('choose-mode');
@@ -54,12 +53,46 @@ const localVideo = document.getElementById('local-video');
 const videoCallStage = document.getElementById('video-call-stage');
 const ringtone = document.getElementById('ringtone');
 
+let popout;
+const fullscreen = document.getElementById('video-fullscreen-btn');
+const picture = document.getElementById('video-pip-btn');
+const restore = document.getElementById('video-restore-btn');
+const detach = document.getElementById('video-popout-btn');
+fullscreen.classList.toggle('hidden', !document.fullscreenEnabled && !remoteVideo.webkitEnterFullscreen);
+fullscreen.onclick = () => {
+  if (!document.fullscreenEnabled) return remoteVideo.webkitEnterFullscreen?.();
+  remoteVideo.requestFullscreen().catch(() => showToast('Fullscreen unavailable.', 'warning'));
+};
+picture.classList.toggle('hidden', !document.pictureInPictureEnabled);
+picture.onclick = async () => {
+  try {
+    if (document.pictureInPictureElement) await document.exitPictureInPicture();
+    else await remoteVideo.requestPictureInPicture();
+  } catch { showToast('Picture in picture unavailable.', 'warning'); }
+};
+detach.onclick = () => {
+  popout = window.open('', '_blank', 'popup,width=800,height=500');
+  if (!popout) return showToast('Allow popups to open a separate video window.', 'warning');
+  const video = popout.document.createElement('video');
+  video.autoplay = video.muted = video.playsInline = true;
+  video.srcObject = remoteVideo.srcObject;
+  video.style.cssText = 'width:100%;height:100%;position:fixed;inset:0;background:black';
+  popout.document.body.append(video);
+  detach.classList.add('hidden');
+  restore.classList.remove('hidden');
+  popout.onpagehide = () => {
+    detach.classList.remove('hidden');
+    restore.classList.add('hidden');
+  };
+};
+restore.onclick = () => popout?.close();
+
 // --- Toasts ---
 function showToast(message, type = 'info', duration = 3000) {
   const toast = document.createElement('div');
   toast.className = `toast toast-${type}`;
   toast.textContent = message;
-  toastContainer.appendChild(toast);
+  toastContainer.replaceChildren(toast);
   setTimeout(() => toast.classList.add('show'), 10);
   setTimeout(() => {
     toast.classList.remove('show');
@@ -103,7 +136,10 @@ function appendLog(msg, color = '') {
   if (protocolLog.innerText.includes('No protocol events yet.')) {
     protocolLog.innerHTML = '';
   }
-  protocolLog.innerHTML += `<div class="${color}">${msg}</div>`;
+  const row = document.createElement('div');
+  row.textContent = msg;
+  row.className = color;
+  protocolLog.append(row);
   protocolLog.scrollTop = protocolLog.scrollHeight;
 }
 protocolLog.style.overflowY = 'auto';
@@ -118,6 +154,9 @@ protocolLog.addEventListener('contextmenu', function(e) {
 });
 
 function showChatWaiting(show) {
+  chatForm.inert = show;
+  chatMessages.inert = show;
+  transferListPanel.inert = show;
   if (show) chatWaitingOverlay.classList.remove('hidden');
   else chatWaitingOverlay.classList.add('hidden');
 }
@@ -132,12 +171,8 @@ function setProtocolLogControlsVisible(visible) {
 }
 
 // --- UI State ---
-let mode = null; // 'invite' or 'accept'
-let wormholeCode = null;
 let sendData = null;
 let connected = false;
-let codeReady = false;
-let waitingTimeout = null;
 let disconnectCleanup = null;
 let dataChannelRef = null;
 let pendingFileToSend = null;
@@ -155,24 +190,85 @@ let callStartTime = null;
 let localStream = null;
 let peerConnection = null;
 let isMuted = false;
-let isCaller = false;
+
 let currentCallMedia = 'audio';
 let pendingIncomingCallMedia = 'audio';
 let preferredCameraDeviceId = null;
 let screenStream = null;
 let isScreenSharing = false;
-let ringtoneCtx = null;
-let ringtoneOscA = null;
-let ringtoneOscB = null;
-let ringtoneGain = null;
+let mediaWorker, mediaKeys, callId;
+const supportsMedia = typeof RTCRtpScriptTransform === 'function' &&
+  'transform' in RTCRtpSender.prototype && 'transform' in RTCRtpReceiver.prototype;
 
-function sendDisconnectMessage() {
-  if (dataChannelRef && dataChannelRef.readyState === 'open') {
-    try { dataChannelRef.send(JSON.stringify({ type: 'disconnect' })); } catch (e) {}
+// Store only during a page transition. Consume the handoff immediately and
+// only restore its contents after a fresh authenticated connection succeeds.
+const handoffKey = 'wormhole-v2-reload';
+const recoveryWindow = 45000;
+let recovery = null;
+
+function takeHandoff() {
+  try {
+    const raw = sessionStorage.getItem(handoffKey);
+    sessionStorage.removeItem(handoffKey);
+    if (!raw || performance.getEntriesByType('navigation')[0]?.type !== 'reload') return;
+    const saved = JSON.parse(raw);
+    const remaining = saved.until - Date.now();
+    if (!(remaining > 0 && remaining <= recoveryWindow) || typeof saved.host !== 'boolean' ||
+        typeof saved.id !== 'string' || typeof saved.secret !== 'string') return;
+    return saved;
+  } catch {
+    // Storage can be disabled by browser settings.
   }
 }
 
+window.addEventListener('pagehide', () => {
+  if (recovery) {
+    try {
+      const ticket = { ...recovery, until: recovery.until ?? Date.now() + recoveryWindow };
+      sessionStorage.setItem(handoffKey, JSON.stringify(ticket));
+      const messages = [...chatMessages.children].slice(-100).map(row => ({
+        text: row.textContent, self: row.classList.contains('self-end')
+      }));
+      // Preserve the ticket even if the transcript exceeds the tab quota.
+      if (messages.length) sessionStorage.setItem(handoffKey, JSON.stringify({ ...ticket, messages }));
+    } catch { /* A private tab may prohibit storage. */ }
+  }
+  disconnectCleanup?.();
+});
+window.addEventListener('pageshow', e => {
+  if (e.persisted) {
+    takeHandoff();
+    resetUI();
+  }
+});
+
+function reconnect(ticket) {
+  if (!ticket) return resetUI();
+  closeChatMenu();
+  recovery = { ...ticket, until: ticket.until ?? Date.now() + recoveryWindow };
+  connected = false;
+  sendData = dataChannelRef = null;
+  resetCallState();
+  // Files never enter the reload handoff. Keep completed downloads available
+  // in the surviving tab and stop transfers tied to the old channel.
+  for (const state of incomingTransfers.values()) {
+    if (state.status !== 'completed') removeTransfer(state.transferId, 'in');
+  }
+  for (const state of outgoingTransfers.values()) {
+    if (state.status !== 'completed') {
+      state.status = 'failed';
+      ensureTransferCard(state, 'out');
+    }
+  }
+  setProtocolLogControlsVisible(false);
+  chooseMode.classList.add('hidden');
+  chatUI.classList.remove('hidden');
+  showChatWaiting(true);
+  begin(undefined, recovery);
+}
+
 function resetUI() {
+  recovery = null;
   chooseMode.classList.remove('hidden');
   inviteUI.classList.add('hidden');
   acceptUI.classList.add('hidden');
@@ -184,8 +280,8 @@ function resetUI() {
   chatInput.value = '';
   sendData = null;
   connected = false;
-  codeReady = false;
-  wormholeCode = null;
+  dataChannelRef = null;
+  showChatWaiting(false);
   inviteCodeSpan.textContent = '';
   inviteWaiting.classList.remove('hidden');
   inviteTimeoutMsg.classList.add('hidden');
@@ -195,162 +291,86 @@ function resetUI() {
   acceptCodeInput.disabled = false;
   acceptConnectBtn.disabled = false;
   resetTransferUI();
-  if (waitingTimeout) clearTimeout(waitingTimeout);
-  if (disconnectCleanup) disconnectCleanup();
+  disconnectCleanup?.();
+  disconnectCleanup = null;
   resetCallState();
   setLogOpen(false);
   setProtocolLogControlsVisible(false);
 }
 
-function startWaitingTimeout(type) {
-  if (waitingTimeout) clearTimeout(waitingTimeout);
-  let elapsed = 0;
-  const max = 300;
-  function tick() {
-    elapsed++;
-    if (elapsed >= max) {
-      if (type === 'invite') {
-        inviteTimeoutMsg.textContent = 'Timed out waiting for connection. Please try again.';
-        inviteTimeoutMsg.classList.remove('hidden');
-      } else {
-        acceptTimeoutMsg.textContent = 'Timed out waiting for connection. Please try again.';
-        acceptTimeoutMsg.classList.remove('hidden');
-        acceptCodeInput.disabled = false;
-        acceptConnectBtn.disabled = false;
+function begin(code, resume) {
+  disconnectCleanup = connect({
+    code, resume,
+    onCode: token => {
+      inviteCodeSpan.textContent = token;
+      copyCodeBtn.disabled = false;
+    },
+    onEvent: msg => appendLog(msg),
+    onConnected: (send, transport) => {
+      recovery = transport.recovery;
+      connected = true;
+      showChatWaiting(false);
+      if (resume) {
+        if (!chatMessages.childElementCount && Array.isArray(resume.messages)) {
+          for (const row of resume.messages) appendChatMessage(row.text, row.self ? 'self' : 'peer');
+          delete resume.messages;
+        }
+        showToast('Secure connection restored.', 'success');
       }
-      showToast('Connection timed out.', 'error');
-    } else {
-      waitingTimeout = setTimeout(tick, 1000);
-    }
-  }
-  waitingTimeout = setTimeout(tick, 1000);
+      sendData = send;
+      dataChannelRef = transport;
+      inviteCodeSpan.textContent = acceptCodeInput.value = '';
+      inviteUI.classList.add('hidden');
+      acceptUI.classList.add('hidden');
+      chatUI.classList.remove('hidden');
+      setProtocolLogControlsVisible(true);
+      if (!supportsMedia) {
+        for (const button of [headerAudioCallBtn,headerVideoCallBtn,menuAudioCall]) {
+          button.disabled = true;
+          button.title = 'Encrypted calls require WebRTC encoded transforms';
+        }
+        showToast('Encrypted calls are unavailable in this browser.', 'warning');
+      }
+    },
+    onData: receive,
+    onInterrupted: () => reconnect(recovery),
+    onFailure: msg => { resetUI(); showToast(msg,'error',5000); }
+  });
 }
 
-inviteBtn.onclick = async () => {
-  mode = 'invite';
+inviteBtn.onclick = () => {
   chooseMode.classList.add('hidden');
   inviteUI.classList.remove('hidden');
-  inviteCodeSpan.textContent = 'Generating...';
-  inviteWaiting.classList.remove('hidden');
-  inviteTimeoutMsg.classList.add('hidden');
-  showChatWaiting(true);
-  startWaitingTimeout('invite');
-  let cleanup;
-  senderGenerateAndConnect({
-    wordCount: 3,
-    onCode: code => {
-      wormholeCode = code;
-      inviteCodeSpan.textContent = code;
-      codeReady = true;
-    },
-    onStep: (step, status, msg) => {
-      appendLog(`[Sender] ${step}: ${msg}`, status === 'failure' ? 'text-red-400' : '');
-    },
-    onMessage: (msg, color) => {
-      if (msg.startsWith('Remote: ')) appendChatMessage(msg.replace('Remote: ', ''), 'peer');
-      appendLog(`[Sender] ${msg}`, color);
-    },
-    onConnected: (send, cleanupFn, dataChannel) => {
-      sendData = send;
-      connected = true;
-      inviteUI.classList.add('hidden');
-      chatUI.classList.remove('hidden');
-      inviteWaiting.classList.add('hidden');
-      showChatWaiting(false);
-      if (waitingTimeout) clearTimeout(waitingTimeout);
-      showToast('Both parties connected!', 'success');
-      disconnectCleanup = cleanupFn || null;
-      dataChannelRef = dataChannel;
-      setProtocolLogControlsVisible(true);
-    },
-    onFailure: (msg) => {
-      showChatWaiting(false);
-      showToast(msg, 'error', 5000);
-    }
-  });
+  inviteCodeSpan.textContent = 'Generating…';
+  copyCodeBtn.disabled = true;
+  begin();
 };
-
-copyCodeBtn.onclick = () => {
-  if (wormholeCode && codeReady) {
-    navigator.clipboard.writeText(wormholeCode);
-    showToast('Code copied to clipboard!', 'info');
-  }
+copyCodeBtn.onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(inviteCodeSpan.textContent);
+    showToast('Invitation copied.', 'info');
+  } catch { showToast('Select and copy the invitation manually.', 'warning'); }
 };
-
 acceptBtn.onclick = () => {
-  mode = 'accept';
   chooseMode.classList.add('hidden');
   acceptUI.classList.remove('hidden');
   acceptCodeInput.focus();
-  acceptWaiting.classList.add('hidden');
-  acceptTimeoutMsg.classList.add('hidden');
-  acceptCodeInput.disabled = false;
-  acceptConnectBtn.disabled = false;
 };
-
+acceptCodeInput.form.onsubmit = e => { e.preventDefault(); acceptConnectBtn.click(); };
 acceptConnectBtn.onclick = () => {
-  const code = acceptCodeInput.value.trim();
-  if (!code) {
-    showToast('Please enter a code.', 'warning');
-    return;
-  }
+  const token = acceptCodeInput.value.trim();
+  if (!token) return showToast('Paste an invitation code.', 'warning');
   acceptWaiting.classList.remove('hidden');
-  acceptTimeoutMsg.classList.add('hidden');
-  acceptCodeInput.disabled = true;
-  acceptConnectBtn.disabled = true;
-  showChatWaiting(true);
-  startWaitingTimeout('accept');
-  let cleanup;
-  receiverConnect({
-    code,
-    onStep: (step, status, msg) => {
-      appendLog(`[Receiver] ${step}: ${msg}`, status === 'failure' ? 'text-red-400' : '');
-    },
-    onMessage: (msg, color) => {
-      if (msg.startsWith('Remote: ')) appendChatMessage(msg.replace('Remote: ', ''), 'peer');
-      appendLog(`[Receiver] ${msg}`, color);
-    },
-    onConnected: (send, cleanupFn, dataChannel) => {
-      sendData = send;
-      connected = true;
-      acceptUI.classList.add('hidden');
-      chatUI.classList.remove('hidden');
-      acceptWaiting.classList.add('hidden');
-      showChatWaiting(false);
-      if (waitingTimeout) clearTimeout(waitingTimeout);
-      showToast('Both parties connected!', 'success');
-      disconnectCleanup = cleanupFn || null;
-      dataChannelRef = dataChannel;
-      setProtocolLogControlsVisible(true);
-    },
-    onFailure: (msg) => {
-      showChatWaiting(false);
-      showToast(msg, 'error', 5000);
-      acceptCodeInput.disabled = false;
-      acceptConnectBtn.disabled = false;
-    }
-  });
+  acceptCodeInput.disabled = acceptConnectBtn.disabled = true;
+  begin(token);
 };
-
-disconnectBtn.onclick = () => {
-  if (disconnectCleanup) {
-    sendDisconnectMessage();
-    function finishCleanup() {
-      if (dataChannelRef && dataChannelRef.bufferedAmount > 0) {
-        setTimeout(finishCleanup, 20);
-      } else {
-        disconnectCleanup();
-        resetUI();
-        showToast('Disconnected.', 'warning');
-        showChatWaiting(false);
-      }
-    }
-    finishCleanup();
-  } else {
-    resetUI();
-    showToast('Disconnected.', 'warning');
-    showChatWaiting(false);
-  }
+for (const button of document.querySelectorAll('.back')) button.onclick = resetUI;
+document.getElementById('cancel-reconnect').onclick = resetUI;
+disconnectBtn.onclick = async () => {
+  recovery = null;
+  const current = sendData;
+  await current?.({type:'disconnect'});
+  if (current === sendData) resetUI();
 };
 
 // --- Chat Logic ---
@@ -358,7 +378,7 @@ chatForm.onsubmit = (e) => {
   e.preventDefault();
   const msg = chatInput.value.trim();
   if (!msg || !sendData) return;
-  sendData(msg);
+  sendData({type:'chat',text:msg});
   appendChatMessage(msg, 'self');
   chatInput.value = '';
 };
@@ -371,7 +391,7 @@ function appendChatMessage(msg, who = 'self') {
   div.textContent = msg;
   chatMessages.appendChild(div);
   chatMessages.scrollTop = chatMessages.scrollHeight;
-  if (who !== 'self') showToast('New message received!', 'info');
+
 }
 
 function formatBytes(bytes) {
@@ -425,13 +445,12 @@ async function fileSha256(file) {
 }
 
 function makeTransferId() {
-  return `tx-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return crypto.randomUUID();
 }
 
 function sendTransferSignal(payload) {
   if (!sendData || !connected) return false;
-  sendData(JSON.stringify({ __file: true, ...payload }));
-  return true;
+  return sendData({type:'file',payload});
 }
 
 function updateTransferPanelVisibility() {
@@ -623,7 +642,9 @@ async function sendChunkRange(state, startIndex = 0) {
       data: uint8ToBase64(new Uint8Array(chunkBuffer))
     };
     await waitForBufferDrain();
-    if (!sendTransferSignal(payload)) {
+    if (state.status !== 'sending') return;
+    if (outgoingTransfers.get(state.transferId) !== state) return;
+    if (!await sendTransferSignal(payload)) {
       state.status = 'failed';
       updateTransferCardForId(state.transferId, 'out');
       return;
@@ -632,12 +653,15 @@ async function sendChunkRange(state, startIndex = 0) {
     state.lastSentChunk = idx;
     updateTransferCardForId(state.transferId, 'out');
   }
+  if (outgoingTransfers.get(state.transferId) !== state) return;
   sendTransferSignal({ op: 'complete', transferId: state.transferId });
 }
 
 async function beginFileTransfer(file) {
   const transferId = makeTransferId();
+  const current = sendData;
   const hash = await fileSha256(file);
+  if (current !== sendData) return;
   const state = {
     transferId,
     file,
@@ -670,6 +694,9 @@ async function beginFileTransfer(file) {
 }
 
 function handleTransferOffer(msg) {
+  if (msg.chunkSize !== FILE_CHUNK_SIZE || !Number.isSafeInteger(msg.size) || msg.size < 0 ||
+      msg.totalChunks !== Math.ceil(msg.size / FILE_CHUNK_SIZE) ||
+      incomingTransfers.has(msg.transferId) || outgoingTransfers.has(msg.transferId)) throw Error('Invalid offer');
   const state = {
     transferId: msg.transferId,
     name: msg.name,
@@ -691,8 +718,10 @@ function handleTransferOffer(msg) {
 
 function handleTransferChunk(msg) {
   const state = incomingTransfers.get(msg.transferId);
-  if (!state || state.status === 'cancelled') return;
+  if (!state || !['receiving','paused'].includes(state.status)) return;
+  if (!Number.isInteger(msg.index) || msg.index < 0 || msg.index >= state.totalChunks) throw Error();
   const bytes = base64ToUint8(msg.data);
+  if (bytes.length !== Math.min(state.chunkSize,state.size - msg.index * state.chunkSize)) throw Error('Chunk length');
   if (!state.chunks.has(msg.index)) {
     state.chunks.set(msg.index, bytes);
     state.bytesProcessed += bytes.byteLength;
@@ -715,6 +744,7 @@ function buildReceivedBlob(state) {
 async function finalizeIncomingTransfer(transferId) {
   const state = incomingTransfers.get(transferId);
   if (!state) return;
+  if (!['receiving','paused'].includes(state.status)) return;
   const blob = buildReceivedBlob(state);
   if (!blob) {
     state.status = 'failed';
@@ -724,7 +754,8 @@ async function finalizeIncomingTransfer(transferId) {
   }
   const digest = await window.crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
   const computed = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
-  if (computed !== state.hash) {
+  if (incomingTransfers.get(transferId) !== state || state.status === 'cancelled') return;
+  if (computed !== state.hash || blob.size !== state.size) {
     state.status = 'failed';
     ensureTransferCard(state, 'in');
     sendTransferSignal({ op: 'verified', transferId, ok: false, reason: 'hash-mismatch' });
@@ -735,9 +766,10 @@ async function finalizeIncomingTransfer(transferId) {
   state.bytesProcessed = state.size;
   if (state.downloadUrl) URL.revokeObjectURL(state.downloadUrl);
   state.downloadUrl = URL.createObjectURL(blob);
+  state.chunks.clear();
   ensureTransferCard(state, 'in');
   sendTransferSignal({ op: 'verified', transferId, ok: true });
-  showToast(`File received: ${state.name}`, 'success', 3500);
+  showToast('File received. Choose Save File to keep it.', 'info', 4500);
 }
 
 function handleTransferAck(msg) {
@@ -780,10 +812,8 @@ function requestTransferResume(transferId) {
 function retryOutgoingTransfer(transferId) {
   const state = outgoingTransfers.get(transferId);
   if (!state || !state.file) return;
-  const resumeFrom = Math.max(0, state.lastAckedChunk + 1);
-  state.status = 'sending';
-  ensureTransferCard(state, 'out');
-  sendChunkRange(state, resumeFrom);
+  removeTransfer(transferId,'out');
+  queueOrSendPickedFile(state.file,'retry');
 }
 
 function handleTransferControl(msg) {
@@ -821,7 +851,7 @@ function handleTransferControl(msg) {
       state.status = msg.ok ? 'completed' : 'failed';
       if (msg.ok) {
         state.bytesProcessed = state.size;
-        showToast(`File delivered: ${state.name}`, 'success', 3200);
+        showToast('Delivered. The recipient still needs to save the file.', 'success', 4000);
       } else {
         showToast(`Peer reported transfer issue: ${state.name}`, 'error', 4500);
       }
@@ -835,7 +865,7 @@ function handleTransferControl(msg) {
         outState.status = 'cancelled';
         ensureTransferCard(outState, 'out');
       }
-      if (inState) {
+      if (inState && !inState.downloadUrl) {
         inState.status = 'cancelled';
         ensureTransferCard(inState, 'in');
       }
@@ -923,6 +953,7 @@ function onMenuAudioCall() {
 
 chatMenuBtn.onclick = (e) => {
   e.stopPropagation();
+  if (!connected) return onMenuSettings();
   chatMenu.classList.toggle('hidden');
 };
 chatMenu.addEventListener('click', (e) => {
@@ -1010,6 +1041,7 @@ function showSettingsModal(show, tab = 'about') {
   settingsModal.classList.toggle('hidden', !show);
   if (show) {
     setSettingsTab(tab);
+    if (!navigator.mediaDevices?.enumerateDevices) return;
     populateAudioDevices();
     populateVideoDevices();
   }
@@ -1068,9 +1100,12 @@ function getVideoConstraints() {
 }
 // Change mic
 micSelect.onchange = async () => {
-  if (!micSelect.value) return;
+  if (!micSelect.value || !localStream) return;
+  const original = localStream;
   const replacement = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: micSelect.value } } });
   const newTrack = replacement.getAudioTracks()[0];
+  if (original !== localStream) return newTrack.stop();
+  newTrack.enabled = !isMuted;
   if (peerConnection) {
     const senders = peerConnection.getSenders().filter(s => s.track && s.track.kind === 'audio');
     await Promise.all(senders.map(s => s.replaceTrack(newTrack)));
@@ -1093,6 +1128,7 @@ speakerSelect.onchange = () => {
 cameraSelect.onchange = async () => {
   preferredCameraDeviceId = cameraSelect.value || null;
   if (!localStream || currentCallMedia !== 'video') return;
+  const original = localStream;
   const camStream = await navigator.mediaDevices.getUserMedia({
     video: {
       ...getVideoConstraints(),
@@ -1100,6 +1136,7 @@ cameraSelect.onchange = async () => {
     }
   });
   const newVideoTrack = camStream.getVideoTracks()[0];
+  if (original !== localStream) return newVideoTrack.stop();
   if (peerConnection) {
     const sender = peerConnection.getSenders().find(s => s.track && s.track.kind === 'video');
     if (sender) await sender.replaceTrack(newVideoTrack);
@@ -1113,8 +1150,9 @@ cameraSelect.onchange = async () => {
 };
 
 function startOutgoingCall(media) {
-  if (!connected || callState !== 'idle') return;
-  isCaller = true;
+  if (!connected || !supportsMedia || callState !== 'idle') return;
+  callId = crypto.randomUUID();
+
   currentCallMedia = media === 'video' ? 'video' : 'audio';
   updateCallUI('calling');
   sendCallSignal('offer', { media: currentCallMedia });
@@ -1125,7 +1163,7 @@ headerVideoCallBtn.onclick = () => startOutgoingCall('video');
 
 // --- Incoming Call Modal Logic ---
 const incomingCallModal = document.getElementById('incoming-call-modal');
-const incomingCallCard = document.getElementById('incoming-call-card');
+
 const acceptCallBtn = document.getElementById('accept-call-btn');
 const declineCallBtn = document.getElementById('decline-call-btn');
 const incomingCallTitle = document.getElementById('incoming-call-title');
@@ -1136,22 +1174,21 @@ function showIncomingCallPopup() {
     ? 'Camera and microphone will be requested if accepted.'
     : 'Do you want to accept?';
   incomingCallModal.classList.remove('hidden');
-  incomingCallCard.classList.add('incoming-call-animate');
   // Play ringtone for incoming call
   startRingtone();
 }
 acceptCallBtn.onclick = () => {
   incomingCallModal.classList.add('hidden');
-  incomingCallCard.classList.remove('incoming-call-animate');
   currentCallMedia = pendingIncomingCallMedia;
-  sendCallSignal('answer', { media: currentCallMedia });
-  startWebRTCCall(false, currentCallMedia);
+  const nonce = crypto.randomUUID();
+  startWebRTCCall(false, nonce).then(() => {
+    if (peerConnection && callState === 'in-call') sendCallSignal('answer', {nonce});
+  }).catch(mediaFailure);
   updateCallUI('in-call', 'In Call');
   stopRingtone();
 };
 declineCallBtn.onclick = () => {
   incomingCallModal.classList.add('hidden');
-  incomingCallCard.classList.remove('incoming-call-animate');
   sendCallSignal('decline');
   resetCallState();
   stopRingtone();
@@ -1159,7 +1196,6 @@ declineCallBtn.onclick = () => {
 // Hide modal if call state changes
 function hideIncomingCallModal() {
   incomingCallModal.classList.add('hidden');
-  incomingCallCard.classList.remove('incoming-call-animate');
 }
 // Patch updateCallUI to hide modal and stop ringtone on state change
 const origUpdateCallUI = updateCallUI;
@@ -1168,14 +1204,6 @@ updateCallUI = function(state, statusText) {
   if (state !== 'ringing') hideIncomingCallModal();
   if (state !== 'calling' && state !== 'ringing') stopRingtone();
 };
-// Patch startRingtone to always play on both ends when calling or ringing
-const origStartRingtone = startRingtone;
-startRingtone = function() {
-  ringtone.currentTime = 0;
-  ringtone.loop = true;
-  ringtone.play().catch(() => {});
-};
-
 // --- Audio Call Helpers ---
 function updateCallUI(state, statusText = '') {
   callState = state;
@@ -1259,78 +1287,17 @@ function stopCallTimer() {
   callTimer.textContent = '';
 }
 function startRingtone() {
-  if (ringtone && ringtone.src) {
-    ringtone.loop = true;
-    ringtone.currentTime = 0;
-    ringtone.play().catch(() => {
-      // Fallback: synthesized ringtone when autoplay policy blocks media element playback.
-      try {
-        if (!ringtoneCtx) {
-          const Ctx = window.AudioContext || window.webkitAudioContext;
-          if (!Ctx) return;
-          ringtoneCtx = new Ctx();
-        }
-        if (ringtoneCtx.state === 'suspended') {
-          ringtoneCtx.resume().catch(() => {});
-        }
-        if (ringtoneOscA || ringtoneOscB) return;
-
-        ringtoneGain = ringtoneCtx.createGain();
-        ringtoneGain.gain.value = 0.0001;
-        ringtoneGain.connect(ringtoneCtx.destination);
-
-        ringtoneOscA = ringtoneCtx.createOscillator();
-        ringtoneOscA.type = 'sine';
-        ringtoneOscA.frequency.value = 880;
-        ringtoneOscA.connect(ringtoneGain);
-
-        ringtoneOscB = ringtoneCtx.createOscillator();
-        ringtoneOscB.type = 'sine';
-        ringtoneOscB.frequency.value = 1175;
-        ringtoneOscB.connect(ringtoneGain);
-
-        const now = ringtoneCtx.currentTime;
-        for (let i = 0; i < 8; i += 1) {
-          const t = now + i * 0.6;
-          ringtoneGain.gain.setValueAtTime(0.0001, t);
-          ringtoneGain.gain.exponentialRampToValueAtTime(0.08, t + 0.04);
-          ringtoneGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.36);
-        }
-
-        ringtoneOscA.start();
-        ringtoneOscB.start();
-      } catch (e) {}
-    });
-    return;
-  }
+  ringtone.currentTime = 0;
+  ringtone.loop = true;
+  ringtone.play().catch(() => {});
 }
 function stopRingtone() {
-  try {
-    if (ringtone) {
-      ringtone.pause();
-      ringtone.currentTime = 0;
-    }
-  } catch (e) {}
-  try {
-    if (ringtoneOscA) {
-      ringtoneOscA.stop();
-      ringtoneOscA.disconnect();
-      ringtoneOscA = null;
-    }
-    if (ringtoneOscB) {
-      ringtoneOscB.stop();
-      ringtoneOscB.disconnect();
-      ringtoneOscB = null;
-    }
-    if (ringtoneGain) {
-      ringtoneGain.disconnect();
-      ringtoneGain = null;
-    }
-  } catch (e) {}
+  ringtone.pause();
+  ringtone.currentTime = 0;
 }
 
 function updateShareScreenButton() {
-  const show = callState === 'in-call';
+  const show = callState === 'in-call' && !!navigator.mediaDevices.getDisplayMedia;
   shareScreenBtn.classList.toggle('hidden', !show);
   shareScreenBtn.title = isScreenSharing ? 'Stop Sharing Screen' : 'Share Screen';
   shareScreenBtn.innerHTML = isScreenSharing
@@ -1394,14 +1361,16 @@ async function stopScreenShare() {
 async function startScreenShare() {
   if (!peerConnection || callState !== 'in-call') return;
   try {
-    screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+    const pc = peerConnection;
+    const captured = await navigator.mediaDevices.getDisplayMedia({ video:true, audio:false });
+    if (pc !== peerConnection) { captured.getTracks().forEach(t => t.stop()); return; }
+    screenStream = captured;
     const screenTrack = screenStream.getVideoTracks()[0];
     const sender = peerConnection.getSenders().find(s => s.track && s.track.kind === 'video');
     if (sender) {
       await sender.replaceTrack(screenTrack);
     } else if (localStream) {
-      peerConnection.addTrack(screenTrack, localStream);
-      localStream.addTrack(screenTrack);
+      addProtectedTrack(screenTrack);
       await renegotiatePeerConnection();
     }
     if (localStream) {
@@ -1429,6 +1398,8 @@ shareScreenBtn.onclick = async () => {
 };
 
 function resetCallState() {
+  mediaWorker?.terminate();
+  mediaWorker = mediaKeys = callId = null;
   updateCallUI('idle');
   if (peerConnection) {
     peerConnection.close();
@@ -1442,6 +1413,7 @@ function resetCallState() {
     screenStream.getTracks().forEach(t => t.stop());
     screenStream = null;
   }
+  if (popout && !popout.closed) popout.close();
   remoteAudio.srcObject = null;
   remoteVideo.srcObject = null;
   localVideo.srcObject = null;
@@ -1457,7 +1429,7 @@ function resetCallState() {
 
 // --- Audio Call Signaling ---
 function sendCallSignal(type, data = {}) {
-  if (sendData) sendData(JSON.stringify({ __call: true, type, ...data }));
+  if (sendData) sendData({type:'call',payload:{type,callId,...data}});
 }
 
 // --- Call Control Buttons ---
@@ -1484,25 +1456,27 @@ volumeSlider.oninput = () => {
 };
 
 // --- Handle Incoming Call Signals ---
-function handleCallSignal(msg) {
-  if (!msg.__call) return false;
+async function handleCallSignal(msg) {
+  if (typeof msg.callId !== 'string' || !/^[0-9a-f-]{36}$/.test(msg.callId)) return;
+  if (msg.type !== 'offer' && (!callId || msg.callId !== callId)) return;
+  if (msg.type.startsWith('webrtc-')) return handleWebRTCSignal(msg);
   switch (msg.type) {
     case 'offer':
-      if (callState !== 'idle') {
-        sendCallSignal('busy');
-        updateCallUI('busy');
-        return true;
+      if (callState !== 'idle' || !supportsMedia) {
+        sendCallSignal(supportsMedia ? 'busy' : 'decline', {callId:msg.callId});
+        return;
       }
-      isCaller = false;
+      callId = msg.callId;
+
       pendingIncomingCallMedia = msg.media === 'video' ? 'video' : 'audio';
       updateCallUI('ringing');
       showIncomingCallPopup();
       return true;
     case 'answer':
       if (callState === 'calling') {
-        currentCallMedia = msg.media === 'video' ? 'video' : currentCallMedia;
-        startWebRTCCall(true, currentCallMedia);
         updateCallUI('in-call', 'In Call');
+        if (!/^[0-9a-f-]{36}$/.test(msg.nonce)) throw Error('Call ID');
+        await startWebRTCCall(true,msg.nonce);
       }
       return true;
     case 'decline':
@@ -1528,11 +1502,40 @@ function handleCallSignal(msg) {
 }
 
 // --- WebRTC Call Logic ---
-async function startWebRTCCall(isInitiator, media = 'audio') {
+function mediaFailure() {
+  if (!callId) return;
+  sendCallSignal('hangup');
+  resetCallState();
+  showToast('Encrypted call unavailable. Check device permissions and browser support.', 'error');
+}
+
+function protect(endpoint, out, kind) {
+  if (endpoint.transform) return;
+  const secret = mediaKeys[(out ? 'send/' : 'receive/') + kind];
+  endpoint.transform = new RTCRtpScriptTransform(mediaWorker,{out,kind,secret});
+}
+function addProtectedTrack(track) {
+  const sender = peerConnection.addTrack(track, localStream);
+  try { protect(sender,true,track.kind); }
+  catch (err) { mediaFailure(); throw err; }
+}
+
+async function startWebRTCCall(isInitiator, nonce) {
   stopRingtone();
   updateICEIcon('checking');
-  currentCallMedia = media === 'video' ? 'video' : 'audio';
-  peerConnection = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+  const pc = peerConnection = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+  const context = callId + '/' + nonce;
+  const keys = {};
+  for (const out of [true,false]) {
+    for (const kind of ['audio','video']) {
+      if (peerConnection !== pc) return;
+      keys[(out ? 'send/' : 'receive/') + kind] = await dataChannelRef.media(out,context,kind);
+    }
+  }
+  if (peerConnection !== pc) return;
+  mediaKeys = keys;
+  mediaWorker = new Worker('/dist/media-worker.js',{type:'module'});
+  mediaWorker.onerror = mediaWorker.onmessage = () => { if (pc === peerConnection) mediaFailure(); };
   peerConnection.oniceconnectionstatechange = () => {
     if (!peerConnection) return;
     switch (peerConnection.iceConnectionState) {
@@ -1551,6 +1554,8 @@ async function startWebRTCCall(isInitiator, media = 'audio') {
     }
   };
   peerConnection.ontrack = (e) => {
+    if (pc !== peerConnection) return;
+    try { protect(e.receiver,false,e.track.kind); } catch { return mediaFailure(); }
     const remoteStream = e.streams[0];
     remoteAudio.srcObject = remoteStream;
     remoteAudio.classList.remove('hidden');
@@ -1563,13 +1568,15 @@ async function startWebRTCCall(isInitiator, media = 'audio') {
     }
   };
   const constraints = {
-    audio: true,
+    audio: micSelect.value ? {deviceId:{exact:micSelect.value}} : true,
     video: currentCallMedia === 'video'
       ? { ...getVideoConstraints(), ...(preferredCameraDeviceId ? { deviceId: { exact: preferredCameraDeviceId } } : {}) }
       : false
   };
-  localStream = await navigator.mediaDevices.getUserMedia(constraints);
-  localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+  const stream = await navigator.mediaDevices.getUserMedia(constraints);
+  if (pc !== peerConnection) { stream.getTracks().forEach(t => t.stop()); return; }
+  localStream = stream;
+  localStream.getTracks().forEach(addProtectedTrack);
 
   if (currentCallMedia === 'video') {
     localVideo.srcObject = localStream;
@@ -1579,26 +1586,19 @@ async function startWebRTCCall(isInitiator, media = 'audio') {
   }
   updateShareScreenButton();
 
+  pc.onicecandidate = ({candidate}) => {
+    if (candidate && pc === peerConnection) sendCallSignal('webrtc-candidate',{candidate});
+  };
   if (isInitiator) {
     const offer = await peerConnection.createOffer();
     await peerConnection.setLocalDescription(offer);
     sendCallSignal('webrtc-offer', { sdp: offer.sdp, media: currentCallMedia });
   }
 
-  peerConnection.onicecandidate = (event) => {
-    if (event.candidate) {
-      sendCallSignal('webrtc-candidate', { candidate: event.candidate });
-    }
-  };
 }
 
-// --- Handle WebRTC Signaling ---
 async function handleWebRTCSignal(msg) {
-  if (!peerConnection && msg.type === 'webrtc-offer') {
-    await startWebRTCCall(false, msg.media || currentCallMedia);
-  }
-  if (!peerConnection) return;
-
+  if (!peerConnection || callState !== 'in-call') return;
   if (msg.type === 'webrtc-offer') {
     if (msg.media) currentCallMedia = msg.media;
     await peerConnection.setRemoteDescription({ type: 'offer', sdp: msg.sdp });
@@ -1615,39 +1615,16 @@ async function handleWebRTCSignal(msg) {
   }
 }
 
-// --- Patch Data Channel Message Handler ---
-const origAppendChatMessage = appendChatMessage;
-appendChatMessage = function(msg, who = 'self') {
-  // Intercept structured control messages (calls, file transfer).
-  try {
-    const parsed = JSON.parse(msg);
-    if (parsed.type === 'disconnect') {
-      if (disconnectCleanup) {
-        const cleanup = disconnectCleanup;
-        disconnectCleanup = null;
-        cleanup();
-      }
-      resetUI();
-      showToast('Peer disconnected.', 'warning');
-      return;
-    }
-    if (parsed.__file) {
-      handleTransferControl(parsed);
-      return;
-    }
-    if (parsed.__call) {
-      if (parsed.type && parsed.type.startsWith('webrtc-')) {
-        handleWebRTCSignal(parsed);
-        return;
-      }
-      if (handleCallSignal(parsed)) return;
-    }
-  } catch (e) {}
-  origAppendChatMessage(msg, who);
-};
+async function receive(message) {
+  switch (message.type) {
+    case 'chat': appendChatMessage(message.text,'peer'); break;
+    case 'file': handleTransferControl(message.payload); break;
+    case 'call': await handleCallSignal(message.payload).catch(mediaFailure); break;
+    case 'disconnect': resetUI(); showToast('Peer disconnected.', 'warning'); break;
+    default: throw Error('Unknown message');
+  }
+}
 
-window.addEventListener('beforeunload', () => {
-  if (connected) showToast('You have disconnected.', 'warning');
-});
-
+const handoff = takeHandoff();
 resetUI();
+if (handoff) reconnect(handoff);

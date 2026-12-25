@@ -1,0 +1,400 @@
+@font-face {
+  font-family: Manrope;
+  src: url(/dist/manrope.woff2);
+  font-weight: 200 800;
+  font-display: swap;
+}
+body {
+  font-family: Manrope, sans-serif;
+  color: #111e40;
+  background: radial-gradient(ellipse at 50% 36%, white 12%, #f6f9ff 55%, #e3edff);
+  --shadow-soft: 0 10px 40px #18357518;
+}
+body:before,
+body:after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+body:before {
+  background: radial-gradient(#9fb6ea66 0.85px, transparent 1px) center/20px 20px;
+  mask-image: linear-gradient(#0005, transparent 62%, #000);
+}
+body:after {
+  background: url(/assets/waves.svg) center bottom/100% 100% no-repeat;
+  top: 62%;
+  opacity: 0.6;
+}
+.app-shell {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 1250px);
+  height: 100dvh;
+  margin: auto;
+  padding: 0 clamp(16px, 4vw, 60px);
+}
+.app-header {
+  height: clamp(68px, 11vh, 108px);
+  gap: 9px;
+  flex: none;
+}
+h1 {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+h1 span {
+  color: #345bfc;
+  margin-left: 4px;
+}
+#chat-menu-btn,
+.header-action {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #ffffffbc;
+  border: 1px solid #d7e1f6;
+  color: #394b69;
+  font-size: 17px;
+}
+button {
+  transition:
+    background 0.18s,
+    box-shadow 0.18s,
+    transform 0.18s;
+}
+button:hover {
+  filter: brightness(0.95);
+}
+button:focus-visible {
+  outline: 3px solid #85b8ff;
+  outline-offset: 3px;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+main {
+  min-height: 0;
+  overflow: auto !important;
+  border-radius: 0 !important;
+}
+#choose-mode:not(.hidden) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin: auto;
+  padding: 12px 0 clamp(54px, 16vh, 175px);
+}
+.portal {
+  width: min(415px, 90vw, 49vh);
+  margin-bottom: 14px;
+}
+#choose-mode h2 {
+  font-weight: 800;
+  font-size: clamp(36px, 6vw, 74px);
+  line-height: 1.13;
+  letter-spacing: -0.063em;
+}
+#choose-mode p {
+  color: #566581;
+  font-size: clamp(16px, 1.55vw, 20px);
+  line-height: 1.6;
+  margin: 18px auto 36px;
+  font-weight: 500;
+}
+.actions {
+  display: flex;
+  gap: 14px;
+}
+.actions button,
+#accept-connect-btn {
+  font-weight: 750;
+  font-size: 16px;
+  border: 1px solid #d5def2;
+  background: #fff;
+  box-shadow: 0 3px 6px #17327609;
+  border-radius: 15px;
+  min-height: 58px;
+  padding: 0 30px;
+}
+.actions i,
+.back i,
+.session i,
+small i {
+  margin-right: 10px;
+}
+#invite-btn,
+#accept-connect-btn,
+#chat-form [type='submit'] {
+  background: linear-gradient(120deg, #2669ff, #4040f5);
+  color: white;
+  border: 0;
+  box-shadow: 0 8px 20px #2d54ff30;
+}
+.actions button:hover {
+  transform: translateY(-2px);
+}
+#choose-mode small,
+.session {
+  font-size: 13px;
+  color: #637293;
+  font-weight: 650;
+  margin-top: 28px;
+}
+small i,
+.session i {
+  margin-right: 5px;
+  color: #607bab;
+}
+#invite-ui,
+#accept-ui {
+  overflow: auto;
+}
+.overlay-card,
+.app-shell:has(#chat-ui:not(.hidden)) main {
+  background: #fffffff5;
+  border: 1px solid #dce5fa;
+  box-shadow: var(--shadow-soft);
+  border-radius: 24px !important;
+  margin: auto;
+}
+.overlay-card > div {
+  max-width: 100%;
+}
+#invite-code,
+#accept-code-input {
+  padding: 14px;
+  font-size: 16px !important;
+  letter-spacing: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  min-width: 0;
+}
+.back {
+  color: #3855bc;
+  font-weight: 700;
+  min-height: 44px;
+}
+.app-shell:has(#chat-ui:not(.hidden)) {
+  max-width: 960px;
+}
+.app-shell main {
+  width: 100%;
+}
+#chat-ui {
+  min-height: 175px;
+  flex: 1;
+}
+.session {
+  margin: 0 auto 10px;
+}
+#chat-messages {
+  min-height: 70px;
+}
+#chat-messages > div {
+  overflow-wrap: anywhere;
+  max-width: 85%;
+  flex: none;
+}
+#chat-form {
+  border-top: 1px solid #edf1fa;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+#chat-form button,
+#audio-call-ui button {
+  min-width: 44px;
+  min-height: 44px;
+}
+#chat-input {
+  min-width: 0;
+  font-size: 16px;
+}
+#transfer-list-panel {
+  background: #233860;
+  overflow: auto;
+  max-height: 25dvh;
+}
+#audio-call-ui > div:first-child,
+#audio-call-ui > div:first-child > div,
+.settings-tabs,
+#video-call-stage > div {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#settings-modal,
+#incoming-call-modal,
+#toast-container {
+  z-index: 500;
+}
+.settings-modal {
+  max-height: 90dvh;
+  overflow: auto;
+}
+#incoming-call-card {
+  min-width: 0;
+  width: 95%;
+  padding: 18px;
+}
+#incoming-call-card button {
+  padding: 10px;
+}
+@media (max-width: 620px) {
+  .app-header,
+  .app-header > div {
+    gap: 4px;
+  }
+  h1 {
+    font-size: 18px;
+  }
+  .app-header img {
+    width: 30px;
+  }
+  .actions {
+    flex-direction: column;
+    width: min(340px, 100%);
+  }
+  #choose-mode:not(.hidden) {
+    padding-bottom: 9vh;
+  }
+  #choose-mode p {
+    max-width: 310px;
+    margin: 14px 0 26px;
+  }
+  #choose-mode h2 {
+    font-size: 10.2vw;
+  }
+  #chat-form,
+  #audio-call-ui,
+  #chat-ui > div {
+    padding-inline: 10px;
+    gap: 5px;
+  }
+  #chat-form button {
+    padding: 0;
+    justify-content: center;
+    margin: 0;
+  }
+  .app-shell:has(#chat-ui:not(.hidden)) {
+    padding: 0 4px;
+  }
+  .app-shell:has(#chat-ui:not(.hidden)) h1 span {
+    display: none;
+  }
+  .overlay-card {
+    padding: 24px 16px;
+  }
+  #quick-log-toggle {
+    display: none;
+  }
+  #volume-slider {
+    width: 66px;
+  }
+  .settings-tabs button {
+    padding: 8px;
+  }
+}
+@media (max-height: 600px) {
+  .portal {
+    width: 160px;
+  }
+  #choose-mode:not(.hidden) {
+    padding-bottom: 16px;
+  }
+  #choose-mode small {
+    margin-top: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+#toast-container,
+.toast.show {
+  pointer-events: none;
+}
+#toast-container .toast {
+  position: static;
+  transform: none;
+  text-align: center;
+  padding: 9px 16px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#video-call-stage {
+  position: relative;
+}
+#local-video {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  max-width: 26%;
+  max-height: 35%;
+}
+#remote-video {
+  max-height: clamp(100px, 26dvh, 320px);
+}
+#audio-call-ui {
+  flex: none;
+}
+#chat-ui > div:nth-child(3) {
+  max-height: 32dvh;
+  overflow: auto;
+  flex: none;
+}
+#chat-messages:empty:before {
+  content: 'You’re connected. Say hello!';
+  margin: auto;
+  color: #60708d;
+  text-align: center;
+}
+@media (max-width: 620px) {
+  #audio-call-ui {
+    padding-block: 8px;
+  }
+  #chat-ui > div:nth-child(3) {
+    max-height: 20dvh;
+  }
+  #remote-video {
+    max-height: 20dvh;
+  }
+  #video-call-stage button {
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+}
+.settings-modal {
+  overflow: auto !important;
+}
+.settings-panel select {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 16px;
+}
+#remote-video:fullscreen {
+  max-height: none;
+}
+#chat-menu {
+  z-index: 400;
+}
+#chat-input {
+  padding-inline: 12px;
+}
+#chat-input::placeholder {
+  color: #687896;
+}
+#transfer-list .transfer-action-btn {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+}
+#chat-menu button {
+  min-height: 44px;
+}
