@@ -1,0 +1,83 @@
+name: CI and releases
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.package.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run pdf
+      - name: Package tested build
+        id: package
+        run: |
+          version=$(node -p "require('./package.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          mkdir release
+          tar -czf "release/wormhole-rtc-v$version.tar.gz" \
+            package.json package-lock.json server.js index.html status.html app.css license-reader.css \
+            assets dist scripts/build.js scripts/pdf.mjs scripts/markdown-print.css *.mjs index-ui.js media-worker.js wormhole-rtc.js \
+            README.md LICENSE.md SECUREMODE.md ROADMAP.md PQC-MIGRATION.md TODO.md docs test
+          cd release
+          sha256sum *.tar.gz > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: github.event_name == 'push'
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: release-${{ needs.test.outputs.tag }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release
+      - name: Publish a new version once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.test.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists."
+            exit 0
+          fi
+          # Refuse to attach tested binaries to a different, pre-existing tag.
+          refs=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$TAG" <<< "$refs"; then
+            echo "::error::Tag $TAG exists without a release. Check its commit before publishing."
+            exit 1
+          fi
+          sha256sum --check SHA256SUMS
+          gh release create "$TAG" "wormhole-rtc-$TAG.tar.gz" SHA256SUMS \
+            --target "$GITHUB_SHA" --title "Wormhole RTC $TAG" --generate-notes

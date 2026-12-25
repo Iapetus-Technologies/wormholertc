@@ -1,34 +1,31 @@
-# Wormhole-RTC
+# Wormhole RTC 2.0.0
 
-A blazing-fast, privacy-first, peer-to-peer WebRTC messenger for text chat and audio calls. Built with Node.js, Express, and modern web technologies. No accounts, no tracking, just secure communication through the wormhole.
+One-to-one chat, file transfers, audio, video and screen sharing over WebRTC. No account required.
 
----
+**Receiving a file?** Accept the transfer, then choose **Save to device** before refreshing or closing the tab. Check your browser’s downloads or the folder you chose. Select the filename in chat to download again until you refresh, disconnect or remove the link.
 
-## Features
+[Product whitepaper and installation guide (PDF)](docs/Wormhole-RTC-2.0.0.pdf) · [Roadmap](ROADMAP.md)
 
-- **Peer-to-Peer WebRTC**: Direct, encrypted connections for chat and audio calls.
-- **No Accounts Needed**: Share a code, connect instantly.
-- **Modern UI**: Clean, responsive interface powered by modern browser-native components.
-- **No-Retention Status Dashboard**: Operational metrics at `/status` with aggregate counters only (no IP or user retention).
-- **Open Source Core, Proprietary License**: See LICENSE for details.
-- **Production-Ready**: Includes a Let's Encrypt integration plan for HTTPS.
+For engineers, [From P-256 to ML-KEM-768](docs/PQC-case-study.md) traces the migration and includes a runnable example. [Download the standalone case study (PDF)](docs/PQC-case-study.pdf).
 
----
+Read the [v2 security model](SECUREMODE.md) and [migration review](PQC-MIGRATION.md) before deployment.
 
 ## Quick Start
+
+Use Node.js 22 or newer with npm.
 
 ### 1. Clone & Install
 
 ```bash
-git clone https://github.com/yourusername/wormhole-rtc.git
-cd wormhole-rtc
-npm install
+git clone https://github.com/reiddotcarlisle/wormholertc.git
+cd wormholertc
+npm ci
 ```
 
 ### 2. Run the Server
 
 ```bash
-node server.js
+npm start
 ```
 
 The server will start on [http://localhost:8001/](http://localhost:8001/)
@@ -37,21 +34,59 @@ The server will start on [http://localhost:8001/](http://localhost:8001/)
 
 Visit [http://localhost:8001/](http://localhost:8001/) in your browser.
 
+Choose **Create invitation** and send the complete code privately. On the other device choose **Join with code** and paste it within five minutes. Both devices must use v2. Old word codes will not work.
+
+**Refreshing a connected tab** starts automatic reconnection for up to 45 seconds. Both peers need the updated client. The tab uses session storage for the recovery credential and up to 100 recent text messages. Calls and unfinished transfers need to be restarted. Use **Disconnect** to end the session and prevent recovery. See the [privacy details](SECUREMODE.md#refresh-recovery).
+
 ### 4. View Server Status
 
 Visit [http://localhost:8001/status](http://localhost:8001/status) for the server dashboard (uptime, system load, and aggregate WebSocket counters only).
 
 ---
 
+## Generate PDFs
+
+Use Node.js 22 from the project root. Install the locked dependencies and Chromium once.
+
+```sh
+npm ci
+npx playwright install chromium
+```
+
+### Convert Markdown
+
+```sh
+npm run pdf -- docs/PQC-case-study.md --font-size 10.5
+```
+
+This writes `build/pdf/PQC-case-study.pdf`. Supply any trusted local Markdown file. The default body size is 10.5 points. Use `--font-size 9.5` for one point smaller. [The print stylesheet](scripts/markdown-print.css) uses relative sizes for headings, code and tables so they scale with the body. Marked parses the Markdown and Playwright prints the resulting HTML to A4 with Manrope and Roboto Mono.
+
+### Rebuild the published editions
+
+```sh
+npm run pdf
+```
+
+This rewrites the three PDFs in `docs/` from [Whitepaper.html](docs/Whitepaper.html). The standalone cloud and migration PDFs use the template’s `.cloud` and `.case` sections. Edit the HTML to change these editions. The companion Markdown files include additional material and are maintained separately.
+
+Print styles subtract **1 point** from each original font size. Set `--type-reduction` in the template’s `@media print` rule to change the default. For a one-off rebuild, `npm run pdf -- --reduce 0` restores the original sizes and `npm run pdf -- --reduce 2` subtracts two points. These values are absolute reductions from the original design. Running the command twice does not shrink the text again.
+
+CI rebuilds the editions before packaging. The renderer checks for footer overlap, missing images and unexpected page breaks. For consistent results, use the locked dependencies and matching Chromium. PDF timestamps can differ between builds.
+
 ## Production Deployment
 
-- **HTTPS is required for WebRTC!**
+Read the [cloud deployment chapter](docs/Cloud-deployment.md) or [download the PDF](docs/Cloud-deployment.pdf) before choosing a host. Version 2.0.0 depends on direct WebRTC connectivity for chat, files and calls. Hosting the website in the cloud does not supply a TURN relay.
+
+- Serve over HTTPS outside localhost. Forward WebSocket upgrades for `/v2`, preserve the public Host and set X-Forwarded-Proto to https at the proxy. Route both peers to the same process. Mailboxes live in memory.
+- Run `npm ci` and `npm run build` with dev dependencies before deploying the application and generated `dist/` directory. Start a prebuilt production package with `node server.js`.
 - See [`letscrypt.md`](letscrypt.md) for a step-by-step Let's Encrypt integration guide.
 - Deploy on your favorite VPS, cloud, or even a Raspberry Pi.
 
 ### Azure App Service Deployment (Idempotent)
 
-This repository includes an idempotent deployment script:
+**Deployment caveat.** The current script changes into `scripts/` before archiving that directory, so the ZIP omits the project root and server. Treat the commands below as a reference until packaging and a staging deployment have been validated. See the [release checklist](ROADMAP.md). The script does not provision TURN.
+
+Deployment script
 
 - `scripts/deploy-azure.sh`
 
@@ -91,7 +126,7 @@ It supports both:
 #### Optional flags
 
 - `--subscription <id-or-name>`: choose target subscription
-- `--runtime <NODE:20-lts>`: override Node runtime
+- `--runtime <NODE:22-lts>`: override Node runtime
 - `--port <8001>`: app port value used for `PORT` and `WEBSITES_PORT`
 - `--startup-file <node server.js>`: custom startup command
 
@@ -113,17 +148,18 @@ wormhole-rtc/
 ├── index.html             # Main messenger UI (root route)
 ├── index-ui.js            # UI controller and interactions
 ├── status.html            # Branded server status dashboard
-├── sender.js              # Sender-side signaling and connection setup
-├── receiver.js            # Receiver-side signaling and connection setup
-├── wormhole-rtc.js        # Shared wormhole code generation logic
-├── crypto.js              # Browser crypto helpers (ECDH/AES-GCM flows)
-├── utils.js               # Shared utility helpers
-├── wordlist.js            # Human-friendly word list for codes
+├── wormhole-rtc.js        # Shared v2 session and encrypted transport
+├── crypto.mjs             # Invitations and HPKE session keys
+├── sframe.mjs             # Authenticated records
+├── media-worker.js        # Audio and video frame transforms
+├── app.css                # Responsive styles
+├── scripts/build.js       # Local browser bundles and fonts
+├── test/                  # Protocol and browser tests
 ├── letscrypt.md           # HTTPS setup guide
 ├── background.md          # Protocol and design background notes
 ├── package.json           # Scripts and dependencies
 ├── package-lock.json      # Dependency lockfile
-├── LICENSE                # Project license
+├── LICENSE.md                # Project license
 ├── README.md              # Project overview and usage
 ├── .gitignore             # Git ignore rules
 ├── .github/               # GitHub workflows/config (if present)
@@ -132,14 +168,15 @@ wormhole-rtc/
 
 ### Scripts
 
-- `npm start` — Start the server
-- `npm run dev` — (Add nodemon for hot reload)
+- `npm start` — Build local assets and start the server
+- `npx playwright install chromium` — Install the test browser
+- `npm test` — Build and run crypto and browser tests
 
 ### Customization
 
 - UI: Edit `index.html` and `index-ui.js`
 - Server: Edit `server.js`
-- WebRTC logic: Edit `wormhole-rtc.js`, `sender.js`, `receiver.js`
+- WebRTC logic: Edit `wormhole-rtc.js`, `media-worker.js`
 
 ### Roadmap and TODO
 
@@ -149,11 +186,19 @@ wormhole-rtc/
 
 ## Security & Privacy
 
-- All connections are peer-to-peer and encrypted (DTLS/SRTP).
+- The application uses ML-KEM-768 and a one-time invitation secret. Browser-managed transports may still use classical algorithms. Calls require encoded transforms.
 - No data is stored on the server except for ephemeral signaling.
 - No analytics, tracking, or ads. Ever.
 
 ---
+
+## CI and GitHub releases
+
+[GitHub Actions](.github/workflows/ci.yml) runs the build, protocol tests and Chromium integration tests for pull requests targeting `main` and every push to `main`. Only successful pushes to `main` can publish.
+
+The first passing push publishes `v2.0.0` if the version is still 2.0.0 and the tag is available. Subsequent pushes with the same version leave that release untouched. For the next release, run `npm version patch --no-git-tag-version` (or use `minor` or `major`) and commit both package files. The workflow creates the tag at the tested commit and publishes generated notes, a prebuilt archive and SHA-256 checksums. Leave tag creation to the workflow. A tag without a corresponding release stops publication for review.
+
+To run a release, download the tarball and `SHA256SUMS` to an empty directory. Run `sha256sum --check SHA256SUMS`, extract the archive, then run `npm ci --omit=dev` and `node server.js`.
 
 ## Contributing
 
@@ -169,7 +214,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) (coming soon).
 
 ## License
 
-This project is licensed under a proprietary license. See [LICENSE](LICENSE) for details.
+Copyright © 2025–2026 Iapetus Technologies LLC.
+
+Personal, noncommercial use is free under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). The license also covers other noncommercial purposes and specified organizations. For any commercial use, contact **Iapetus Technologies LLC** for a separate commercial license. Third-party components retain their respective licenses.
 
 ---
 
