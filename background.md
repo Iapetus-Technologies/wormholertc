@@ -1,5 +1,7 @@
 # Background: Protocols, Cryptography, and Design Choices in Wormhole-RTC
 
+> Historical context for v1. See the [2.0.0 implementation and remaining limits](SECUREMODE.md). Source references below describe the earlier revision.
+
 ## 1. The Original Magic Wormhole Protocol & SPAKE2
 
 [Magic Wormhole](https://github.com/magic-wormhole/magic-wormhole) is a secure, user-friendly protocol for transferring files and messages between computers. Its core design goals are:

@@ -1,13 +1,15 @@
-# Wormhole-RTC TODO and Roadmap
+# Wormhole RTC implementation checklist
 
-Updated: 2026-07-01
+Updated: 2026-12-24
+
+See the [roadmap](ROADMAP.md) for the v2 release checks and the decision to defer Go Secure.
 
 ## Current State
 
-- [X] Root route serves the main two-box messenger UI (`/` -> `index.html`)
+- [X] Root route serves the main responsive messenger UI (`/` -> `index.html`)
 - [X] WebSocket signaling server with ephemeral mailbox behavior
 - [X] Peer-to-peer chat over WebRTC data channels
-- [X] Browser-native cryptography for session establishment and message protection
+- [X] ML-KEM-768 and Web Crypto for session establishment and message protection
 - [X] Audio calling UI and controls
 - [X] No-retention status dashboard (`/status`) with aggregate-only metrics
 - [X] Status API (`/api/status`) exposing uptime, load, active connections, total connections since restart
@@ -19,37 +21,14 @@ Updated: 2026-07-01
 - [X] Chunking/reassembly and integrity validation (hash check)
 - [X] Resume support for interrupted transfers (optional by transfer ID)
 
-## Go Secure Mode 
+## Version 2 security
 
-- [ ] Add `Go Secure` button in chat header to escalate to hardened session profile
-- [ ] Show secure-state badge in chat (`Standard` vs `Secure`) for both peers
-- [ ] Require peer handshake/consent for secure-mode activation and display status transitions
-- [ ] Message security hardening
-- [ ] Add app-layer message envelope encryption for chat payloads (in addition to DTLS/SRTP)
-- [ ] Add per-message authentication tag validation and strict reject-on-failure behavior
-- [ ] Add replay protection using sequence numbers + nonce tracking window
-- [ ] Add optional frequent rekey policy for long-running chat sessions
-- [ ] File transfer security hardening
-- [ ] Encrypt file chunk payloads with secure-mode session keys before sending over data channel
-- [ ] Add per-chunk authentication verification before reassembly
-- [ ] Keep end-to-end whole-file hash validation and add explicit mismatch quarantine state
-- [ ] Add secure metadata mode to minimize exposed filename/type/size until recipient approval
-- [ ] Key management and cryptographic agility
-- [ ] Add secure-mode key schedule separate from default session transport context
-- [ ] Add key rotation triggers (time-based and volume-based)
-- [ ] Add hybrid-ready abstraction so secure mode can adopt PQC KEM without protocol rewrite
-- [ ] UX and safety controls
-- [ ] Add transfer/message failure reason panel for secure-mode validation failures
-- [ ] Add secure-mode downgrade warnings if peer cannot satisfy hardening requirements
-- [ ] Add one-click `Exit Secure` flow with explicit confirmation of capability downgrade
-- [ ] Telemetry and privacy constraints
-- [ ] Keep no-retention policy: expose only aggregate secure-mode counts in status API
-- [ ] Avoid storing any message/file plaintext or identifiers in server logs while secure mode is active
-- [ ] PQC algorithm suite (hybrid rollout)
-- [ ] Hybrid key exchange mode: classical ECDH + PQC KEM (for crypto agility)
-- [ ] Negotiation and fallback between peers with capability advertisement
-- [ ] Cipher suite labeling in UI/session logs for transparency
-- [ ] Interop and compatibility test vectors for selected PQC algorithms
+- [X] Require invitation-authenticated ML-KEM-768 sessions with no classical fallback
+- [X] Authenticate chat, file records and control messages and enforce record order
+- [X] Apply encoded frame encryption to calls and screen sharing
+- [ ] Arrange independent protocol and implementation review
+- [ ] Test physical mobile devices, network loss, long sessions and codec combinations
+- [ ] Verify transport algorithms and certificate chains in production
 
 ## Recommended Features
 

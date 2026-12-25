@@ -1,140 +1,35 @@
-# Secure Mode
+# Wormhole RTC 2.0.0 security model
 
-WebRTC natively secures media using **DTLS-SRTP** hop-by-hop (e.g., between the browser and a media server/SFU).  Secure Mode injects an additional layer of application-level encryption directly on the raw encoded frames before they hit the transport layer.
+All sessions use one application protocol. The application rejects v1 invitations and has no classical public-key fallback. This implementation is experimental pending independent review.
 
-This approach achieves true **End-to-End Encryption (E2EE)** in poit-to-point and multiparty topologies, ensuring that even if an intermediate Selective Forwarding Unit (SFU) terminates the DTLS connection, it only routes opaque ciphertext.
+## Trust and pairing
 
-This is achieved using the **WebRTC Encoded Transform API** (historically referred to as *Insertable Streams*), standardizing around the `RTCRtpScriptTransform` interface.
+Send the entire invitation through a private, authenticated channel. Anyone who obtains it before use can join as your peer. There is no account or verified identity. Clearing the displayed code does not remove copies from the clipboard or the sharing channel.
 
-## High-Level Architecture
+The format is `v2.<locator>.<secret>`. Both fields are canonical base64url of independent random values from Web Crypto. The locator is 16 bytes and the pre-shared key (PSK) is 32 bytes. The relay binds one host and one guest at `/v2` using only the locator and role. It forwards live messages and discards the room on disconnect or after five minutes. The host consumes the invitation after one attempt. The relay keeps no history of spent tokens.
 
-The API operates a hook between the **Media Encoder** and the **RTP Packetizer** on the sending side, and between the **RTP Depacketizer** and the **Media Decoder** on the receiving side.
+## Session establishment
 
-```
-[Media Source] -> [Encoder] -> [RTCRtpScriptTransform (Encrypt)] -> [RTP Packetizer/SRTP] -> Network
-                                                                       |
-Network <------- [SRTP/Depacketizer] <- [RTCRtpScriptTransform (Decrypt)] <- [Decoder] -> [Display]
-```
+1. The host generates an ephemeral [ML-KEM-768](https://csrc.nist.gov/pubs/fips/203/final) key pair. The guest encapsulates to its public key using [HPKE](https://www.rfc-editor.org/rfc/rfc9180.html) PSK mode with HKDF-SHA384 and AES-256-GCM. The PSK identifier is the locator. The HPKE info digest binds the protocol and suite, locator and public key. [Post-quantum HPKE](https://datatracker.ietf.org/doc/draft-ietf-hpke-pq/) is still an IETF draft.
+2. The guest returns the encapsulation and encrypted role confirmation. The host verifies it and returns its own. Each peer requires confirmation before processing WebRTC setup messages. Exporters separate directions, signaling, data and media. See [crypto.mjs](crypto.mjs) and [wormhole-rtc.js](wormhole-rtc.js).
+3. Encrypted signaling covers SDP including transport fingerprints and ICE candidates. Once the data channel opens, the relay connection closes. Typed chat, file metadata and chunks, acknowledgements, disconnects, call controls and call signaling all use authenticated records. SHA-256 remains a whole-file checksum.
 
-To preserve real-time performance and avoid blocking the main UI thread, the frame transformation runs entirely inside a dedicated **Web Worker**.
+## Refresh recovery
 
-## Step-by-Step Implementation
+After pairing, each browser derives the same next room ID and recovery secret with separate HPKE exporter labels. Neither is the original invitation. If the channel closes unexpectedly, the remaining tab waits up to 45 seconds. Either role may arrive first in a separate recovery room. The peers repeat the ephemeral ML-KEM exchange and mutual confirmation before restoring chat, with new traffic keys, counters and recovery credentials. Explicit Disconnect and local authentication failures end the session.
 
-### 1. The Main Thread Setup
+On page hide, the tab attempts to save its recovery credential and up to 100 recent text messages in [sessionStorage](https://developer.mozilla.org/en-US/docs/Web/API/Window/sessionStorage). These values are readable by same-origin code. The next app load removes the entry and accepts it only for a timely reload. Expiry limits use, not physical storage time. Navigating away may leave the entry until the app loads again or the tab session ends. Use **Disconnect** before leaving a shared device. No file content, original invitation or traffic keys are saved. The server receives the new public locator and role, never the recovery secret or transcript.
 
-When a track is added to the `RTCPeerConnection`, grab its corresponding `RTCRtpSender` or `RTCRtpReceiver`, instantiate a worker, and assign a new `RTCRtpScriptTransform`.
+Recovery requires both peers to run the updated client and reach the signaling service. Disabled storage, abrupt browser termination, an unavailable peer or a network that blocks WebRTC can prevent restoration. Calls, screen capture and incomplete transfers must be restarted. Messages in flight may be lost.
 
-```javascript
-// 1. Get the media track
-const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-const [videoTrack] = stream.getVideoTracks();
+## Record and media protection
 
-// 2. Add track to the peer connection to get the sender
-const videoSender = peerConnection.addTrack(videoTrack, stream);
+[sframe.mjs](sframe.mjs) implements [RFC 9605](https://www.rfc-editor.org/rfc/rfc9605.html) AES-256-GCM suite 0x0005 with HKDF-SHA512. Key ID zero is scoped to each separate key context. The app also uses this frame format for ordered signaling and data with strict sequence checks. Counters stop before 2²⁴ records per key. Start a fresh session or call when that limit is reached.
 
-// 3. Initialize the Web Worker
-const cryptoWorker = new Worker("crypto-worker.js");
+Calls require [WebRTC encoded transforms](https://www.w3.org/TR/webrtc-encoded-transform/). Each call uses fresh random identifiers from both endpoints and separate directional audio and video keys. A [worker](media-worker.js) preserves counters across track replacements including screen sharing. A 128-frame replay window accommodates reordering. Authentication errors end the call. Browsers without transforms can exchange chat and files only.
 
-// 4. Attach the transform pipeline
-videoSender.transform = new RTCRtpScriptTransform(cryptoWorker, {
-  operation: "encrypt",
-  key: sharedSecretKey // You must manage out-of-band key distribution safely
-});
-```
+## Limits
 
-Repeat a parallel flow on the receiving end using `peerConnection.ontrack`, intercepting the `event.receiver.transform` with an `{ operation: "decrypt" }` configuration.
-
-### 2. The Worker Script (`crypto-worker.js`)
-
-Inside the worker, listen for the `rtctransform` event. The event delivers a readable stream of encoded frames (`RTCEncodedVideoFrame` or `RTCEncodedAudioFrame`) and a writable stream to push the modified payload back into the pipeline.
-
-```javascript
-import { encryptPayload, decryptPayload } from "./crypto-utils.js";
-
-self.onrtctransform = (event) => {
-  const transformer = event.transformer;
-  const { operation, key } = transformer.options;
-
-  const transformStream = new TransformStream({
-    async transform(frame, controller) {
-      // frame.data is an ArrayBuffer containing the raw encoded bitstream (e.g., H.264 / VP8)
-      const originalBuffer = frame.data;
-
-      // Ensure you clone or construct an appropriately sized target buffer
-      let modifiedBuffer;
-      if (operation === "encrypt") {
-        modifiedBuffer = await encryptPayload(originalBuffer, key, frame);
-      } else if (operation === "decrypt") {
-        modifiedBuffer = await decryptPayload(originalBuffer, key, frame);
-      }
-
-      // Assign the transformed buffer back to the frame and forward it
-      frame.data = modifiedBuffer;
-      controller.enqueue(frame);
-    }
-  });
-
-  // Pipe the incoming pipeline through our transform step
-  transformer.readable
-    .pipeThrough(transformStream)
-    .pipeTo(transformer.writable);
-};
-```
-
-## Critical Implementation Details
-
-### Frame Fragmentation & Metadata Caveats
-
-You cannot blindly encrypt the entire `frame.data` payload.
-
-* **Video Frame Integrity:** Routers and SFUs inspect the first few bytes of encoded video payloads (the frame headers) to distinguish between **Key Frames** (`VP8/H.264 I-Frames`) and **Delta Frames**. If you encrypt the structural metadata headers, down-stream SFUs cannot parse the stream parameters, leading to immediate packet drops or routing failure.
-* **The Fix:** Only encrypt the *payload* segment of the frame data, leaving the codec's structural header intact. Alternatively, use emerging framing standards like **SFrame** (Secure Frame, RFC 9605), which define an explicit authenticated encapsulation layout specifically for this purpose.
-
-### Cipher Selection
-
-Because WebRTC demands sub-second latencies, your worker-side cryptography must keep up.
-
-* Use authenticated encryption with associated data (**AEAD**), such as **AES-GCM** or **ChaCha20-Poly1305**, via the Web Crypto API (`crypto.subtle`).
-* Ensure your initialization vectors (IVs / nonces) are synchronized between peers without expanding frame sizes excessively. Many implementations use a combination of the RTP timestamp or synchronization source (SSRC) metadata available on the frame object combined with a rolling counter.
-
-# Peer-to-Peer
-
-Restricting the architecture strictly to **Peer-to-Peer (P2P)** two-party calls significantly simplifies the engineering—though not necessarily inside the Web Worker logic itself.
-
-Here is exactly where the implementation simplifies, where it stays the same, and the subtle security advantage it gains.
-
-## What Becomes Simpler
-
-### 1. Encrypting the Entire Frame
-
-In a multi-party SFU architecture, you are forced to parse the codec bitstream and leave the frame headers (like keyframe indicators) unencrypted so the server can route them.
-In a strict 1:1 P2P call, **there is no media server.** The network packets go directly from your browser to your peer's browser. Because the receiving browser doesn't need to route the frame to anyone else, you don't have to worry about SFU readability. You can technically encrypt the **entire** raw `frame.data` payload chunk without parsing codec-specific byte headers, as long as the receiver decrypts the entire chunk before passing it to the browser's native decoder.
-
-### 2. Trivial Key Management
-
-Multi-party E2EE requires complex key distribution systems (e.g., MLS or Olms/Megolm ratchets) so that users can join/leave, rotating keys without the SFU knowing them.
-In a 1:1 call, you can establish a shared symmetric encryption key easily:
-
-* Derive a high-entropy key out-of-band via your signaling channel using a simple **ECDH (Elliptic Curve Diffie-Hellman)** exchange or **PQC KEM**.
-* Alternatively, because the underlying WebRTC channel is already secured via DTLS-SRTP peer-to-peer, you can safely pass an application-layer key *through* a WebRTC Data Channel once connected, completely bypassing your signaling server.
-
-## What Stays the Same
-
-The core frontend plumbing remains identical. You still have to:
-
-* Spin up a **Web Worker**.
-* Instantiate the `RTCRtpScriptTransform` pipeline.
-* Handle asynchronous `TransformStream` reading and writing.
-* Manage crypto nonces/IVs properly to prevent reuse across frames.
-
-## A Valid Counter-Argument: Is it even necessary?
-
-If you are strictly peer-to-peer, you should ask yourself *why* you are adding this extra layer of encryption.
-
-Standard WebRTC natively uses **DTLS-SRTP** to encrypt all voice and video. In a true P2P call, that encryption happens directly between browser A and browser B. There is no intermediate server intercepting the media. Therefore, **standard WebRTC is already natively End-to-End Encrypted in a 1:1 topology.**
-
-Adding an `RTCRtpScriptTransform` layer on a 1:1 P2P call is usually only done if:
-
-1. **You don't trust the browser's implementation** of DTLS-SRTP and want a secondary, application-layer wrapper (defense-in-depth).
-2. **You want to protect against future architectural changes** (e.g., if you plan to introduce an SFU later for group calls, implementing the worker transform now ensures your media layer is decoupled from transport trust early on).
-3. **You are implementing Post-Quantum Cryptography (PQC)** at the application layer because standard browser WebRTC implementations may not yet natively enforce post-quantum hybrid handshakes on their DTLS layer.
+- Browsers still negotiate HTTPS/WSS, DTLS and SRTP. Application encryption cannot force post-quantum transport or certificates. Signaling operators can observe connections, timing and sizes or deny service. STUN services and peers can observe network addresses.
+- Trust the origin, delivered JavaScript, local device and peer. A compromised origin can replace the client. JavaScript cannot guarantee memory erasure. There is no ongoing ratchet or recovery from endpoint compromise.
+- The protocol integration and frame implementation have not been independently audited. Local tests do not establish production readiness. Review providers, key handling, deployment and codec compatibility before sensitive use.
