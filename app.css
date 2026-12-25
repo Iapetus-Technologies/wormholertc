@@ -399,6 +399,92 @@ small i,
   min-height: 44px;
 }
 
+.about-security {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 16px;
+  background: #eaf1ff;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.about-security h4, .help-heading span {
+  color: #2547c7;
+  font-weight: 800;
+}
+.about-security p {
+  margin-top: 8px;
+}
+.about-security i, .help-heading i {
+  margin-right: 5px;
+}
+.settings-tabs {
+  align-items: center;
+}
+#help-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(390px, 94vw);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: max(20px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+  background: linear-gradient(#eff5ff, white 280px);
+  color: #111e40;
+  box-shadow: -12px 0 55px #0d224126;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#help-drawer::backdrop {
+  background: #11214259;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #help-drawer[open] {
+    animation: slide-help-in 200ms ease-out;
+  }
+}
+@keyframes slide-help-in {
+  from { transform: translateX(100%); }
+}
+.help-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#help-close i {
+  margin: 0;
+}
+#help-title {
+  margin: 26px 0 8px;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+#help-tips li {
+  padding: 16px 0;
+  color: #425674;
+  line-height: 1.55;
+}
+#help-tips li + li {
+  border-top: 1px solid #dfe7f5;
+}
+#help-tips strong {
+  display: block;
+  color: #142852;
+  margin-bottom: 4px;
+}
+@media (max-width: 380px) {
+  .settings-modal .settings-tabs {
+    padding: 10px 6px;
+    gap: 3px;
+  }
+  .settings-modal .settings-tabs button {
+    padding-inline: 6px;
+  }
+  .app-shell:has(#chat-ui:not(.hidden)) h1 {
+    font-size: 16px;
+  }
+}
 
 /* A verified transfer still needs a local download. */
 #chat-ui > div:nth-child(3):has(.file-ready),

@@ -244,6 +244,7 @@ window.addEventListener('pageshow', e => {
 
 function reconnect(ticket) {
   if (!ticket) return resetUI();
+  helpDrawer.close();
   closeChatMenu();
   recovery = { ...ticket, until: ticket.until ?? Date.now() + recoveryWindow };
   connected = false;
@@ -269,6 +270,7 @@ function reconnect(ticket) {
 
 function resetUI() {
   recovery = null;
+  helpDrawer.close();
   chooseMode.classList.remove('hidden');
   inviteUI.classList.add('hidden');
   acceptUI.classList.add('hidden');
@@ -307,6 +309,7 @@ function begin(code, resume) {
     },
     onEvent: msg => appendLog(msg),
     onConnected: (send, transport) => {
+      helpDrawer.close();
       recovery = transport.recovery;
       connected = true;
       showChatWaiting(false);
@@ -1119,6 +1122,85 @@ const cameraSelect = document.getElementById('camera-select');
 const videoQualitySelect = document.getElementById('video-quality-select');
 const closeSettingsBtn = document.getElementById('close-settings-btn');
 
+// Keep tips local and independent of private message or invitation contents.
+const helpDrawer = document.getElementById('help-drawer');
+const helpTopics = {
+  recovery: ['Restoring your session',
+    ['Keep this tab open', 'Both browsers reconnect automatically after a refresh. Disconnect to stop waiting.'],
+    ['After reconnecting', 'Restart calls and resend unfinished files.']],
+  home: ['Get connected',
+    ['Starting a chat?', 'Create an invitation and send the code privately to one person.'],
+    ['Already have a code?', 'Choose Join with code and paste the full invitation.']],
+  invite: ['Invite someone',
+    ['Copy the code', 'Share it privately and keep this page open. Your guest has five minutes to join.'],
+    ['Need a new code?', 'Choose Back, then create another invitation.']],
+  join: ['Join a session',
+    ['Paste the whole code', 'Include the v2. prefix and keep the original capitalization. Then choose Connect.'],
+    ['Code expired?', 'Ask for a fresh invitation and open the same site as your host.']],
+  chat: ['Chat and share',
+    ['Send a file', 'Use the paperclip. Select a received filename in chat to download it again.'],
+    ['Start a call', 'Choose the phone for audio or the camera for video.'],
+    ['Refreshing?', 'The tab can restore up to 100 messages. Disconnect to clear chat and end the session.']],
+  files: ['File transfers',
+    ['Keep a copy', 'Accept the offer, then choose Save to device. Refreshing clears the file from this tab.'],
+    ['Find your file', 'Check your browser’s downloads or the folder you chose. Select the filename in chat to download again.']],
+  call: ['Call controls',
+    ['Audio', 'Use the microphone to mute yourself or the sliders to change devices.'],
+    ['Screen sharing', 'If available, choose the display icon and select what to share. Tap it again to stop.'],
+    ['Hang up', 'End the call and keep chatting.']],
+  about: ['Private sessions',
+    ['Encryption is automatic', 'Both browsers use the invitation to establish keys for this session.'],
+    ['Check who joined', 'Confirm their identity separately before sharing sensitive information.']],
+  audio: ['Audio settings',
+    ['Microphone', 'Allow microphone access in your browser, then choose the input you want.'],
+    ['Speaker', 'If your browser can’t switch outputs, use your device’s sound settings.']],
+  video: ['Video settings',
+    ['Camera', 'Allow camera access in your browser and choose your preferred camera.'],
+    ['Video quality', 'Try a lower resolution if the picture freezes or the call breaks up.']]
+};
+
+function currentHelpTopic() {
+  if (!settingsModal.classList.contains('hidden')) {
+    if (settingsPanelVideo.classList.contains('active')) return 'video';
+    if (settingsPanelAudio.classList.contains('active')) return 'audio';
+    return 'about';
+  }
+  if (!inviteUI.classList.contains('hidden')) return 'invite';
+  if (!acceptUI.classList.contains('hidden')) return 'join';
+  if (!chatWaitingOverlay.classList.contains('hidden')) return 'recovery';
+  if (!connected) return 'home';
+  if (callState !== 'idle') return 'call';
+  if (!transferListPanel.classList.contains('hidden')) return 'files';
+  return 'chat';
+}
+
+function openHelp() {
+  const topic = currentHelpTopic();
+  const [title, ...tips] = helpTopics[topic];
+  if (topic === 'chat' && !supportsMedia) {
+    tips[1] = ['Calls unavailable', 'This browser can’t encrypt calls. Chat and file sharing still work.'];
+  }
+  document.getElementById('help-title').textContent = title;
+  document.getElementById('help-tips').replaceChildren(...tips.map(([label, text]) => {
+    const item = document.createElement('li');
+    const heading = document.createElement('strong');
+    heading.textContent = label;
+    item.append(heading, text);
+    return item;
+  }));
+  helpDrawer.showModal();
+  helpDrawer.scrollTop = 0;
+}
+
+document.getElementById('help-btn').onclick = openHelp;
+document.getElementById('settings-help-btn').onclick = openHelp;
+document.getElementById('help-close').onclick = () => helpDrawer.close();
+helpDrawer.onclick = event => {
+  if (event.target === helpDrawer && event.clientX < helpDrawer.getBoundingClientRect().left) {
+    helpDrawer.close();
+  }
+};
+
 function setSettingsTab(tab) {
   const tabs = [
     { name: 'about', btn: settingsTabAbout, panel: settingsPanelAbout },
@@ -1301,6 +1383,7 @@ updateCallUI = function(state, statusText) {
 };
 // --- Audio Call Helpers ---
 function updateCallUI(state, statusText = '') {
+  if (state !== callState) helpDrawer.close();
   callState = state;
   switch (state) {
     case 'idle':
