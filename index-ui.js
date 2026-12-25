@@ -226,7 +226,7 @@ window.addEventListener('pagehide', () => {
     try {
       const ticket = { ...recovery, until: recovery.until ?? Date.now() + recoveryWindow };
       sessionStorage.setItem(handoffKey, JSON.stringify(ticket));
-      const messages = [...chatMessages.children].slice(-100).map(row => ({
+      const messages = [...chatMessages.querySelectorAll(':scope > div:not(.chat-file)')].slice(-100).map(row => ({
         text: row.textContent, self: row.classList.contains('self-end')
       }));
       // Preserve the ticket even if the transcript exceeds the tab quota.
@@ -502,6 +502,25 @@ function updateSaveWarning() {
   else window.removeEventListener('beforeunload', warnBeforeLeaving);
 }
 
+function moveDownloadToChat(card, link, dismiss, state) {
+  card.className = 'chat-file';
+  link.className = '';
+  link.querySelector('span').textContent = state.name;
+  link.title = 'Download again from this tab';
+  link.setAttribute('aria-label', `Download ${state.name} again`);
+  link.onclick = null;
+  const size = document.createElement('small');
+  size.textContent = formatBytes(state.size);
+  dismiss.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+  dismiss.title = 'Remove download link from chat';
+  dismiss.setAttribute('aria-label', `Remove download link for ${state.name}`);
+  card.replaceChildren(link, size, dismiss);
+  chatMessages.appendChild(card);
+  updateTransferPanelVisibility();
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+  showToast('Download requested. Tap the filename in chat to download again.', 'info', 4000);
+}
+
 function showReceivedFile(card, state) {
   card.classList.add('file-ready');
   card.dataset.pending = '';
@@ -523,9 +542,13 @@ function showReceivedFile(card, state) {
   link.onclick = () => {
     // A download link doesn't tell us whether the user finished saving.
     delete card.dataset.pending;
-    card.querySelector('p').textContent = 'Download requested. Check your browser’s downloads or the folder you chose.';
-    link.querySelector('span').textContent = 'Save again';
-    discard.textContent = 'Dismiss';
+    if (pendingFiles.contains(card)) {
+      card.querySelector('p').textContent = 'Download requested. Check your browser’s downloads or the folder you chose.';
+      link.querySelector('span').textContent = 'Save again';
+      discard.textContent = 'Dismiss';
+    } else {
+      moveDownloadToChat(card, link, discard, state);
+    }
     updateSaveWarning();
   };
   discard.onclick = () => {
@@ -582,7 +605,7 @@ function ensureTransferCard(state, direction) {
   }
 
   if (direction === 'in' && state.status === 'completed' && state.downloadUrl) {
-    if (!card.classList.contains('file-ready')) showReceivedFile(card, state);
+    if (!card.matches('.file-ready, .chat-file')) showReceivedFile(card, state);
     return;
   }
   const nameEl = card.querySelector('.transfer-name');
