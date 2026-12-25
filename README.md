@@ -2,6 +2,9 @@
 
 One-to-one chat, file transfers, audio, video and screen sharing over WebRTC. No account required.
 
+> [!IMPORTANT]
+> **Breaking change in 2.0.0.** Both browsers and the signaling server must use v2. The new protocol uses ML-KEM-768 for post-quantum key establishment and rejects v1 word codes. There is no v1 fallback. [Follow the upgrade steps](#upgrading-from-v1) before replacing a running installation.
+
 **Receiving a file?** Accept the transfer, then choose **Save to device** before refreshing or closing the tab. Check your browser’s downloads or the folder you chose. Select the filename in chat to download again until you refresh, disconnect or remove the link.
 
 [Product whitepaper and installation guide (PDF)](docs/Wormhole-RTC-2.0.0.pdf) · [Roadmap](ROADMAP.md)
@@ -9,6 +12,14 @@ One-to-one chat, file transfers, audio, video and screen sharing over WebRTC. No
 For engineers, [From P-256 to ML-KEM-768](docs/PQC-case-study.md) traces the migration and includes a runnable example. [Download the standalone case study (PDF)](docs/PQC-case-study.pdf).
 
 Read the [v2 security model](SECUREMODE.md) and [migration review](PQC-MIGRATION.md) before deployment.
+
+## Upgrading from v1
+
+1. **Finish active sessions.** Save received files on each device before closing or refreshing the page. Active v1 sessions and invitations cannot migrate to v2.
+2. **Update the server and browser assets together.** For a source deployment, use Node.js 22, run `npm ci` and `npm run build`, then deploy the matching server and `dist/` assets. Restart with `node server.js`. For a prebuilt archive, follow the [release instructions](#ci-and-github-releases).
+3. **Check the reverse proxy.** Forward WebSocket upgrades on `/v2` to the same server process for both peers. Serve the app over HTTPS outside localhost. See [Production Deployment](#production-deployment).
+4. **Reconnect with a new invitation.** Reload both browsers and confirm **Settings → About** shows version 2.0.0 or later in the v2 series. Create a fresh `v2.` invitation and share the complete code privately. Join within five minutes.
+5. **Verify the upgrade.** Exchange a message in both directions and save a small file. Test a call if you use audio, video or screen sharing. These features require WebRTC encoded transforms on both devices. Browsers without that support can still use chat and file transfers.
 
 ## Quick Start
 
