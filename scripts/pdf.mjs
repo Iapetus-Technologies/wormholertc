@@ -81,6 +81,14 @@ async function render(browser, edition) {
   }
 
   await page.evaluate(async () => {
+    // Chromium expands local links into absolute paths containing the build user's home directory.
+    for (const link of document.querySelectorAll('a[href]')) {
+      const href = link.getAttribute('href');
+      if (href.startsWith('#') || link.protocol !== 'file:') continue;
+      const label = link.textContent;
+      link.replaceWith(href.startsWith('/') || href.startsWith('file:') || href === label
+        ? label : label + ' (' + href + ')');
+    }
     await Promise.all([...document.images].map(img => img.decode()));
     await document.fonts.ready;
     if (!document.fonts.check('16px PrintSans')) throw Error('Missing print font');
