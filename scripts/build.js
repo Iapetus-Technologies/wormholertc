@@ -3,12 +3,14 @@ const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 fs.mkdirSync('dist', { recursive: true });
 buildSync({
-  entryPoints: ['index-ui.js', 'media-worker.js'],
+  entryPoints: ['index-ui.js', 'media-worker.js', 'license-reader.mjs'],
+  // Render only the project's own license at build time.
+  define: { LICENSE_HTML: JSON.stringify(require('marked').parse(fs.readFileSync('LICENSE.md', 'utf8'))) },
   bundle: true,
   outdir: 'dist',
   format: 'esm',
   minify: true,
-  external: ['node:crypto', 'crypto'],
+  external: ['/dist/manrope.woff2', 'node:crypto', 'crypto'],
 });
 execFileSync(
   process.execPath,

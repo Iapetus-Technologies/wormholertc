@@ -36,6 +36,19 @@ body:after {
   margin: auto;
   padding: 0 clamp(16px, 4vw, 60px);
 }
+.site-footer {
+  flex: none;
+  text-align: center;
+  color: #455778;
+  font-size: 12px;
+  line-height: 24px;
+  padding: 4px 0 max(4px, env(safe-area-inset-bottom));
+}
+.site-footer a {
+  display: inline-block;
+  color: #234abc;
+  text-decoration: underline;
+}
 .app-header {
   height: clamp(68px, 11vh, 108px);
   gap: 9px;

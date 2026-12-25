@@ -195,6 +195,8 @@
     }
 
   </style>
+  <link rel="stylesheet" href="/dist/license-reader.css">
+  <script type="module" src="/dist/license-reader.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -396,6 +398,12 @@
               <p>ML-KEM-768 helps both browsers agree on secret keys that resist quantum attacks. AES-256-GCM encrypts chats, files and calls end to end.</p>
               <p>Anyone with an unused invitation can join. Share it privately. Your browser handles HTTPS separately.</p>
             </div>
+            <footer class="mt-4 text-sm leading-6 text-slate-700">
+              <p>© 2025–2026 Iapetus Technologies LLC</p>
+              <p>Free for personal, noncommercial use under the
+                <a class="underline text-blue-800" href="/dist/license.txt" aria-haspopup="dialog">PolyForm Noncommercial License 1.0.0</a>.
+                For commercial use, contact Iapetus Technologies LLC for a separate license.</p>
+            </footer>
           </div>
           <div id="settings-panel-audio" class="settings-panel">
             <h3 class="font-bold text-lg mb-3 text-blue-800">Audio Settings</h3>
@@ -426,6 +434,7 @@
         </div>
       </div>
     </main>
+    <footer class="site-footer">© 2025–2026 Iapetus Technologies LLC · <a href="/dist/license.txt" aria-haspopup="dialog">License</a></footer>
   </div>
   <dialog id="pending-files" aria-labelledby="pending-files-title">
     <h2 id="pending-files-title">Session ended</h2>

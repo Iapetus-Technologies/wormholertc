@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<!-- Copyright (c) 2025-2026 Reid Carlisle <reid.carlisle@iapetustech.co> -->
-<!-- SPDX-License-Identifier: LicenseRef-IapetusTech-Proprietary -->
+<!-- Copyright (c) 2025-2026 Iapetus Technologies LLC -->
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -28,6 +28,7 @@
     body {
       margin: 0;
       min-height: 100vh;
+      flex-direction: column;
       font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
       color: var(--text);
       background: radial-gradient(circle at 15% 20%, rgba(80, 183, 255, 0.28), transparent 28%),
@@ -39,7 +40,17 @@
       padding: 24px;
     }
 
+    .site-footer {
+      color: var(--muted);
+      text-align: center;
+      font-size: 12px;
+      padding-top: 16px;
+    }
+
+    .site-footer a { color: inherit; display: inline-block; line-height: 24px; }
+
     .panel {
+      margin: auto 0;
       width: min(1020px, 100%);
       border-radius: 22px;
       backdrop-filter: blur(8px);
@@ -180,6 +191,8 @@
       .card.span-8 { grid-column: span 8; }
     }
   </style>
+  <link rel="stylesheet" href="/dist/license-reader.css">
+  <script type="module" src="/dist/license-reader.js"></script>
 </head>
 <body>
   <section class="panel">
@@ -253,6 +266,7 @@
       <span class="mono" id="polling-note">Auto-refresh: every 5s</span>
     </div>
   </section>
+  <footer class="site-footer">© 2025–2026 Iapetus Technologies LLC · <a href="/dist/license.txt" aria-haspopup="dialog">License</a></footer>
 
   <script>
     const ids = {

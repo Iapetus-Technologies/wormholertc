@@ -1,0 +1,97 @@
+@font-face {
+  font-family: LicenseManrope;
+  src: url(/dist/manrope.woff2);
+  font-weight: 200 800;
+  font-display: swap;
+}
+html:has(#license-reader[open]) { overflow: hidden; }
+#license-reader {
+  --gutter: clamp(18px, 5vw, 42px);
+  margin: auto;
+  padding: 0;
+  width: min(740px, 94vw);
+  height: min(850px, 90dvh);
+  max-height: none;
+  max-width: none;
+  border: 0;
+  border-radius: 24px;
+  background: white;
+  box-shadow: 0 22px 80px #0d205456;
+  color: #344561;
+  font: 450 16px/1.65 LicenseManrope, sans-serif;
+  overflow: hidden;
+}
+#license-reader[open] { display: flex; flex-direction: column; }
+#license-reader::backdrop { background: #0b1f45a3; backdrop-filter: blur(4px); }
+#license-reader header {
+  background: linear-gradient(110deg, #f7faff, #e9f1ff);
+  border-bottom: 1px solid #d6e1fa;
+  padding: 16px var(--gutter);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 10px;
+}
+#license-reader h1, #license-reader h2 {
+  color: #132951;
+  font: 800 22px/1.3 LicenseManrope, sans-serif;
+  letter-spacing: -.5px;
+  margin: 0;
+  scroll-margin-top: 20px;
+}
+#license-reader button {
+  border: 1px solid #c6d5f4;
+  background: white;
+  color: #213f78;
+  border-radius: 50%;
+  cursor: pointer;
+  font: 24px/1 sans-serif;
+  height: 44px;
+}
+#license-reader .license-tools {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-content: space-between;
+}
+#license-reader select {
+  min-width: 0;
+  max-width: 260px;
+  height: 44px;
+  padding: 0 10px;
+  border: 1px solid #c6d5f4;
+  border-radius: 10px;
+  background: white;
+  color: #193460;
+  font: 600 16px LicenseManrope, sans-serif;
+}
+#license-reader a { color: #204dc9; text-decoration: underline; text-underline-offset: 3px; }
+#license-reader header a { flex: none; font-size: 14px; font-weight: 700; line-height: 44px; }
+#license-reader article {
+  padding: 24px var(--gutter) max(36px, env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+#license-reader p { margin: 0 0 12px; }
+#license-reader p:nth-child(-n+2) { font-size: 14px; color: #4a6084; margin-bottom: 6px; }
+#license-reader p:nth-child(3), #license-reader blockquote {
+  margin: 18px 0;
+  padding: 14px 18px;
+  border-left: 3px solid #4165ee;
+  background: #f0f5ff;
+  border-radius: 0 12px 12px 0;
+}
+#license-reader blockquote p { margin: 0; }
+#license-reader hr { border: 0; border-top: 1px solid #dae4f6; margin: 26px 0; }
+#license-reader article h1 { margin-bottom: 6px; }
+#license-reader h2 { font-size: 18px; margin: 24px 0 6px; }
+#license-reader :focus-visible { outline: 2px solid #3964eb; outline-offset: 2px; }
+#license-reader article:focus-visible { outline-offset: -3px; }
+@media (max-width: 600px), (max-height: 500px) {
+  #license-reader { width: 100%; height: 100dvh; border-radius: 0; }
+  #license-reader header { padding-block: max(8px, env(safe-area-inset-top)) 10px; gap: 6px; }
+  #license-reader h1 { font-size: 19px; }
+  #license-reader article { padding-top: 18px; }
+}
