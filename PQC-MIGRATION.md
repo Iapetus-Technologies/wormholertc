@@ -1,8 +1,8 @@
 # Post-quantum migration plan
 
-> Historical context for v1. See the [2.0.0 implementation and remaining limits](SECUREMODE.md). File and line references use the v1 revision. Run `git show 4759f65:index-ui.js` to inspect a file at that revision.
+> Historical context for v1. See the [2.0.0 implementation and remaining limits](SECUREMODE.md). File and line references use the v1 revision. Run `git show 1d2527e:index-ui.js` to inspect a file at that revision.
 
-Static review of commit `4759f65`. This is a proposed breaking protocol change. No deployed endpoint, browser build or cryptographic implementation was tested.
+Static review of commit `1d2527e`. This is a proposed breaking protocol change. No deployed endpoint, browser build or cryptographic implementation was tested.
 
 **Release decision.** Replace P-256 with ephemeral ML-KEM-768 and authenticate the session with a one-time, randomly generated 256-bit invitation secret. Protect every application payload with keys from that session. Keep AES-256-GCM for message encryption. Changing the key exchange alone would leave chat, files and media outside the new protection.
 

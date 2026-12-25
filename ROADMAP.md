@@ -10,7 +10,7 @@ The [product whitepaper and installation guide](docs/Wormhole-RTC-2.0.0.pdf) cov
 
 ## 2.0.0 delivery status
 
-**Core features implemented and locally tested. Release and independent assurance remain open.** The review snapshot of GitHub main was `4759f65` (v1). A version in package.json does not establish that a release was published or a production site upgraded.
+**Core features implemented and locally tested. Release and independent assurance remain open.** The review snapshot of GitHub main was `1d2527e` (v1). A version in package.json does not establish that a release was published or a production site upgraded.
 
 | Area | Evidence at review | Remaining work |
 |---|---|---|
