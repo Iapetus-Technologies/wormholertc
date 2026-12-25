@@ -488,6 +488,75 @@ function declineIncomingTransfer(transferId) {
   sendTransferSignal({ op: 'decline', transferId });
 }
 
+const pendingFilesDialog = document.getElementById('pending-files');
+const pendingFiles = document.getElementById('pending-file-list');
+
+function warnBeforeLeaving(event) {
+  event.preventDefault();
+  event.returnValue = true;
+}
+
+function updateSaveWarning() {
+  const pending = document.querySelector('.file-ready[data-pending]');
+  if (pending) window.addEventListener('beforeunload', warnBeforeLeaving);
+  else window.removeEventListener('beforeunload', warnBeforeLeaving);
+}
+
+function showReceivedFile(card, state) {
+  card.classList.add('file-ready');
+  card.dataset.pending = '';
+  card.innerHTML = `
+    <div class="file-heading"><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>
+      <strong></strong><span></span>
+    </div>
+    <p role="status">This file is only in this tab. Save it to keep a copy.</p>
+    <div class="transfer-actions">
+      <a class="save-file"><i class="fa-solid fa-download" aria-hidden="true"></i><span>Save to device</span></a>
+      <button type="button">Discard</button>
+    </div>`;
+  card.querySelector('strong').textContent = state.name;
+  card.querySelector('.file-heading span').textContent = formatBytes(state.size);
+  const link = card.querySelector('a');
+  const discard = card.querySelector('button');
+  link.href = state.downloadUrl;
+  link.download = state.name;
+  link.onclick = () => {
+    // A download link doesn't tell us whether the user finished saving.
+    delete card.dataset.pending;
+    card.querySelector('p').textContent = 'Download requested. Check your browser’s downloads or the folder you chose.';
+    link.querySelector('span').textContent = 'Save again';
+    discard.textContent = 'Dismiss';
+    updateSaveWarning();
+  };
+  discard.onclick = () => {
+    if (card.hasAttribute('data-pending') && !confirm('Discard this file without saving a copy?')) return;
+    if (pendingFiles.contains(card)) {
+      URL.revokeObjectURL(state.downloadUrl);
+      card.remove();
+      if (!pendingFiles.childElementCount) pendingFilesDialog.close();
+    } else {
+      removeTransfer(state.transferId, 'in');
+    }
+    updateSaveWarning();
+  };
+  transferList.prepend(card);
+  transferListPanel.scrollTop = 0;
+  updateSaveWarning();
+}
+
+function dismissPendingFiles() {
+  if (pendingFiles.querySelector('[data-pending]') && !confirm('Discard the remaining unsaved files?')) return;
+  for (const link of pendingFiles.querySelectorAll('a')) URL.revokeObjectURL(link.href);
+  pendingFiles.replaceChildren();
+  pendingFilesDialog.close();
+  updateSaveWarning();
+}
+pendingFilesDialog.oncancel = event => {
+  event.preventDefault();
+  dismissPendingFiles();
+};
+document.getElementById('pending-files-done').onclick = dismissPendingFiles;
+
 function ensureTransferCard(state, direction) {
   let card = document.getElementById(`transfer-${state.transferId}`);
   if (!card) {
@@ -512,6 +581,10 @@ function ensureTransferCard(state, direction) {
     updateTransferPanelVisibility();
   }
 
+  if (direction === 'in' && state.status === 'completed' && state.downloadUrl) {
+    if (!card.classList.contains('file-ready')) showReceivedFile(card, state);
+    return;
+  }
   const nameEl = card.querySelector('.transfer-name');
   const metaEl = card.querySelector('.transfer-meta');
   const fillEl = card.querySelector('.transfer-progress-fill');
@@ -519,19 +592,23 @@ function ensureTransferCard(state, direction) {
   const etaEl = card.querySelector('.transfer-eta');
   const actionsEl = card.querySelector('.transfer-actions');
 
-  const percentage = state.size > 0 ? Math.min(100, (state.bytesProcessed / state.size) * 100) : 0;
+  const percentage = state.status === 'completed' ? 100 : state.size > 0 ? Math.min(100, (state.bytesProcessed / state.size) * 100) : 0;
   const elapsedSeconds = Math.max(0.001, (Date.now() - state.startedAt) / 1000);
   const rate = state.bytesProcessed / elapsedSeconds;
   const remaining = Math.max(0, state.size - state.bytesProcessed);
   const eta = rate > 0 ? remaining / rate : Infinity;
 
-  const label = direction === 'out' ? 'Sending' : 'Receiving';
+  const label = direction === 'out' ? (state.status === 'completed' ? 'Sent' : 'Sending') : 'Receiving';
   nameEl.textContent = `${label}: ${state.name}`;
   metaEl.textContent = `${state.status.toUpperCase()} • ${Math.floor(percentage)}%`;
   fillEl.style.width = `${percentage}%`;
   statsEl.textContent = `${formatBytes(state.bytesProcessed)} / ${formatBytes(state.size)}`;
   etaEl.textContent = `ETA ${state.status === 'completed' ? '0s' : formatEta(eta)}`;
 
+  if (direction === 'out' && state.status === 'completed') {
+    metaEl.textContent = 'Delivered';
+    etaEl.textContent = 'Recipient saves separately';
+  }
   actionsEl.innerHTML = '';
   if (direction === 'in' && state.status === 'offered') {
     const acceptBtn = document.createElement('button');
@@ -576,19 +653,11 @@ function ensureTransferCard(state, direction) {
     resumeBtn.onclick = () => requestTransferResume(state.transferId);
     actionsEl.appendChild(resumeBtn);
   }
-  if (direction === 'in' && state.status === 'completed' && state.downloadUrl) {
-    const saveLink = document.createElement('a');
-    saveLink.className = 'transfer-action-btn';
-    saveLink.href = state.downloadUrl;
-    saveLink.download = state.name;
-    saveLink.textContent = 'Save File';
-    actionsEl.appendChild(saveLink);
-  }
   if (['completed', 'failed', 'cancelled', 'declined'].includes(state.status)) {
     const deleteBtn = document.createElement('button');
     deleteBtn.className = 'transfer-action-btn';
     deleteBtn.type = 'button';
-    deleteBtn.textContent = 'Delete';
+    deleteBtn.textContent = 'Dismiss';
     deleteBtn.onclick = () => removeTransfer(state.transferId, direction);
     actionsEl.appendChild(deleteBtn);
   }
@@ -596,15 +665,18 @@ function ensureTransferCard(state, direction) {
 
 function resetTransferUI() {
   incomingTransfers.forEach(state => {
-    if (state.downloadUrl) {
-      URL.revokeObjectURL(state.downloadUrl);
-    }
+    if (!state.downloadUrl) return;
+    const card = document.getElementById(`transfer-${state.transferId}`);
+    // Keep only pending downloads available if either peer ends the session.
+    if (card?.hasAttribute('data-pending')) pendingFiles.append(card);
+    else URL.revokeObjectURL(state.downloadUrl);
   });
   pendingFileToSend = null;
   transferFileInput.value = '';
   transferList.innerHTML = '';
   outgoingTransfers.clear();
   incomingTransfers.clear();
+  if (pendingFiles.childElementCount && !pendingFilesDialog.open) pendingFilesDialog.showModal();
   updateTransferPanelVisibility();
 }
 
@@ -769,7 +841,7 @@ async function finalizeIncomingTransfer(transferId) {
   state.chunks.clear();
   ensureTransferCard(state, 'in');
   sendTransferSignal({ op: 'verified', transferId, ok: true });
-  showToast('File received. Choose Save File to keep it.', 'info', 4500);
+  showToast('File received. Choose Save to device to keep it.', 'info', 4500);
 }
 
 function handleTransferAck(msg) {

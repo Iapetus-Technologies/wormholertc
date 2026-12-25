@@ -398,3 +398,67 @@ small i,
 #chat-menu button {
   min-height: 44px;
 }
+
+
+/* A verified transfer still needs a local download. */
+#chat-ui > div:nth-child(3):has(.file-ready),
+#transfer-list-panel:has(.file-ready) {
+  max-height: min(260px, max(225px, 32dvh));
+}
+.transfer-item.file-ready {
+  background: #eff5ff;
+  border: 1px solid #ccddff;
+  color: #142852;
+  padding: 12px 14px;
+  box-shadow: none;
+}
+.file-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 15px;
+}
+.file-heading i { color: #3054df; }
+.file-heading strong {
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.file-heading span { font-size: 13px; color: #496086; }
+.file-ready p {
+  margin: 6px 0 10px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.file-ready .save-file, .file-ready button {
+  font-size: 14px;
+  font-weight: 750;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+}
+.file-ready .save-file {
+  background: #254fdb;
+  color: white;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.file-ready .save-file:hover { background: #193fc3; }
+.file-ready button { color: #4d607d; }
+#pending-files {
+  margin: auto;
+  width: min(460px, 94vw);
+  max-height: 90dvh;
+  padding: 22px;
+  border-radius: 20px;
+  color: #142852;
+}
+#pending-files::backdrop { background: #11214280; }
+#pending-files h2 { font-size: 22px; font-weight: 800; }
+#pending-file-list > div { margin: 12px 0; }
+@media (max-width: 620px) {
+  .transfer-item.file-ready { padding: 10px; }
+  .file-ready .save-file { flex: 1; }
+  .file-ready button { padding: 0 6px; }
+}
