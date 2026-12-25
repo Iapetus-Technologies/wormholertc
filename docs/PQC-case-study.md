@@ -87,4 +87,4 @@ Run `node --test test/crypto.test.mjs` to check wrong secrets, tampering, replay
 
 ## Reproduction notes
 
-The v1 baseline is [commit 4759f65](https://github.com/reiddotcarlisle/wormholertc/tree/4759f653929d32d9e62e06e24c358607a68b1ede). The v2 example uses the [session module](../crypto.mjs), [record format](../sframe.mjs) and [browser connection state machine](../wormhole-rtc.js). The [security model](../SECUREMODE.md) documents deployment assumptions and remaining limitations.
+The v1 baseline is commit `4759f65`. The v2 example uses the [session module](../crypto.mjs), [record format](../sframe.mjs) and [browser connection state machine](../wormhole-rtc.js). The [security model](../SECUREMODE.md) documents deployment assumptions and remaining limitations.

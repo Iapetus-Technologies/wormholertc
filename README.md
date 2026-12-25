@@ -14,10 +14,13 @@ Read the [v2 security model](SECUREMODE.md) and [migration review](PQC-MIGRATION
 
 Use Node.js 22 or newer with npm.
 
-### 1. Clone & Install
+### 1. Clone and install
+
+On the repository page, choose **Code → HTTPS** and copy the clone URL. Paste it at the prompt.
 
 ```bash
-git clone https://github.com/reiddotcarlisle/wormholertc.git
+read -r -p "Repository URL: " repo_url
+git clone "$repo_url" wormholertc
 cd wormholertc
 npm ci
 ```
