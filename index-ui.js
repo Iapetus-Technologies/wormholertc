@@ -1129,6 +1129,8 @@ const helpTopics = {
     ['Keep this tab open', 'Both browsers reconnect automatically after a refresh. Disconnect to stop waiting.'],
     ['After reconnecting', 'Restart calls and resend unfinished files.']],
   home: ['Get connected',
+    ['Install the app', 'Use your browser’s Install app or Add to Home Screen option. You can also keep using this tab.'],
+    ['Offline?', 'The home screen can open offline. Reconnect to create, join or recover a session.'],
     ['Starting a chat?', 'Create an invitation and send the code privately to one person.'],
     ['Already have a code?', 'Choose Join with code and paste the full invitation.']],
   invite: ['Invite someone',
@@ -1150,6 +1152,8 @@ const helpTopics = {
     ['Hang up', 'End the call and keep chatting.']],
   about: ['Private sessions',
     ['Encryption is automatic', 'Both browsers use the invitation to establish keys for this session.'],
+    ['Offline files', 'The browser caches public app files. Invitations, messages, keys and transfers stay out of that cache.'],
+    ['Shared device?', 'Refresh recovery can save a recovery secret and up to 100 messages in this tab. Choose Disconnect before leaving. Clear copied codes and saved downloads separately.'],
     ['Check who joined', 'Confirm their identity separately before sharing sensitive information.']],
   audio: ['Audio settings',
     ['Microphone', 'Allow microphone access in your browser, then choose the input you want.'],
@@ -1806,3 +1810,17 @@ async function receive(message) {
 const handoff = takeHandoff();
 resetUI();
 if (handoff) reconnect(handoff);
+
+function updatePairingAvailability() {
+  document.getElementById('offline-message').hidden = navigator.onLine;
+  inviteBtn.disabled = acceptBtn.disabled = !navigator.onLine;
+}
+window.addEventListener('online', updatePairingAvailability);
+window.addEventListener('offline', updatePairingAvailability);
+updatePairingAvailability();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(error => {
+    console.warn('Offline startup unavailable', error);
+  });
+}

@@ -20,6 +20,19 @@ test('desktop and mobile pairing, chat, file, video, audio, sharing, disconnect 
     await p.goto('http://localhost:18091/');
     assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
+  async function cacheEntries(page) {
+    return page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      const entries = [];
+      for (const name of await caches.keys()) {
+        const cache = await caches.open(name);
+        for (const request of await cache.keys()) entries.push(request.url);
+      }
+      return entries.sort();
+    });
+  }
+  const shell = await cacheEntries(b);
+  assert(shell.includes('http://localhost:18091/'));
   async function checkHelp(page, title, opener = '#help-btn') {
     await page.click(opener);
     const drawer = page.getByRole('dialog', {name:title,exact:true});
@@ -129,6 +142,7 @@ test('desktop and mobile pairing, chat, file, video, audio, sharing, disconnect 
   for (const p of [a, b]) {
     await p.waitForFunction(() => document.querySelector('#remote-video').videoWidth > 0);
   }
+  assert.deepEqual(await cacheEntries(b), shell);
   await checkHelp(b, 'Call controls');
   await a.click('#hangup-btn');
   await b.waitForSelector('#audio-call-ui', { state: 'hidden' });

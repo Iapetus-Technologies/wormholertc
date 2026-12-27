@@ -13,6 +13,18 @@ For engineers, [From P-256 to ML-KEM-768](docs/PQC-case-study.md) traces the mig
 
 Read the [v2 security model](SECUREMODE.md) and [migration review](PQC-MIGRATION.md) before deployment.
 
+## Install as an app
+
+Wormhole RTC is a Progressive Web App (PWA). It can run in a standalone window or a regular browser tab. Both use the same direct WebRTC connections and the same rules for local storage.
+
+Open the HTTPS site in a supported browser and choose **Install app** from the browser menu. On iPhone or iPad, use Safari’s **Share → Add to Home Screen**. Installation is optional.
+
+Once the browser has saved the app files, you can open the home screen offline. If the invitation buttons are disabled, reconnect to the network. They become available when the browser reports it is online. Creating, joining and recovering sessions still require the signaling server. Mobile operating systems may suspend background calls.
+
+The service worker caches the public interface, fonts, icons, scripts and license. It never adds invitations, messages, files, credentials, signaling or status responses to that cache. [Refresh recovery](SECUREMODE.md#refresh-recovery) uses separate tab session storage. Once an update downloads, close all Wormhole tabs and app windows after finishing your session, wait a moment for activation, then reopen to use it.
+
+**On a shared device**, choose **Disconnect** before leaving. Clear the clipboard and remove any downloaded files you no longer need. To remove the offline copy, close the app and clear site data for this origin. The next launch will need a network connection. See [what the browser keeps](SECUREMODE.md#browser-storage-and-offline-startup).
+
 ## Upgrading from v1
 
 1. **Finish active sessions.** Save received files on each device before closing or refreshing the page. Active v1 sessions and invitations cannot migrate to v2.
@@ -93,6 +105,7 @@ Read the [cloud deployment chapter](docs/Cloud-deployment.md) or [download the P
 
 - Serve over HTTPS outside localhost. Forward WebSocket upgrades for `/v2`, preserve the public Host and set X-Forwarded-Proto to https at the proxy. Route both peers to the same process. Mailboxes live in memory.
 - Run `npm ci` and `npm run build` with dev dependencies before deploying the application and generated `dist/` directory. Start a prebuilt production package with `node server.js`.
+- Serve the app at the origin root. Deploy the generated worker and its matching public assets together. Follow the [PWA deployment checks](docs/Cloud-deployment.md#deploy-and-verify-the-pwa) before rollout.
 - See [`letscrypt.md`](letscrypt.md) for a step-by-step Let's Encrypt integration guide.
 - Deploy on your favorite VPS, cloud, or even a Raspberry Pi.
 
@@ -167,7 +180,9 @@ wormhole-rtc/
 ├── sframe.mjs             # Authenticated records
 ├── media-worker.js        # Audio and video frame transforms
 ├── app.css                # Responsive styles
-├── scripts/build.js       # Local browser bundles and fonts
+├── assets/manifest.webmanifest  # App identity, icons and standalone launch
+├── scripts/build.js       # Browser bundles, fonts and versioned worker
+├── scripts/service-worker.js  # Offline cache and update lifecycle
 ├── test/                  # Protocol and browser tests
 ├── letscrypt.md           # HTTPS setup guide
 ├── background.md          # Protocol and design background notes
@@ -188,6 +203,8 @@ wormhole-rtc/
 
 ### Customization
 
+- App icon — edit `assets/mark.svg`, then run `node scripts/icons.mjs` with Playwright Chromium installed. Run `npm run build` to refresh the offline cache version.
+
 - UI: Edit `index.html` and `index-ui.js`
 - Server: Edit `server.js`
 - WebRTC logic: Edit `wormhole-rtc.js`, `media-worker.js`
@@ -201,7 +218,8 @@ wormhole-rtc/
 ## Security & Privacy
 
 - The application uses ML-KEM-768 and a one-time invitation secret. Browser-managed transports may still use classical algorithms. Calls require encoded transforms.
-- No data is stored on the server except for ephemeral signaling.
+- The signaling service holds temporary pairing rooms in memory and reports aggregate counters. Hosting providers and reverse proxies may keep separate logs.
+- The [offline cache](SECUREMODE.md#browser-storage-and-offline-startup) contains public app files. Recovery uses separate tab storage. Disconnect before leaving a shared device.
 - No analytics, tracking, or ads. Ever.
 
 ---

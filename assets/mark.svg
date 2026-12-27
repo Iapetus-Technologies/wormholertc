@@ -1,1 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><g stroke="#3058fa" fill="none" stroke-width="2.2" transform="rotate(-40 20 20)"><ellipse cx="20" cy="20" rx="20" ry="12"/><ellipse cx="20" cy="20" rx="17" ry="9"/><ellipse cx="20" cy="20" rx="14" ry="6"/><ellipse cx="20" cy="20" rx="11" ry="3"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254" role="img" aria-label="Wormhole RTC">
+  <defs>
+    <linearGradient id="sky" x2="100%" y2="100%">
+      <stop stop-color="#0c60f8"/>
+      <stop offset=".5" stop-color="#343bf8"/>
+      <stop offset="1" stop-color="#5622f8"/>
+    </linearGradient>
+    <linearGradient id="tube" x1=".35" y1="0" x2=".53" y2="1">
+      <stop stop-color="#3164ff"/>
+      <stop offset=".34" stop-color="#8bb7ff"/>
+      <stop offset=".54" stop-color="#638ffc"/>
+      <stop offset=".79" stop-color="#99c7ff"/>
+      <stop offset="1" stop-color="#608dff"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".2" y2="1">
+      <stop stop-color="#accbff"/>
+      <stop offset=".24" stop-color="white"/>
+      <stop offset=".87" stop-color="white"/>
+      <stop offset="1" stop-color="#bfd8ff"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H1254V1254H0Z"/>
+  <path fill="white" fill-rule="evenodd" d="M379 249C554 249 594 459 785 522C905 561 941 454 1018 454C1159 454 1161 774 1021 774C936 774 900 641 707 758C571 841 533 983 388 983C251 983 126 800 126 600C126 404 244 249 379 249Z
+    M303 353C210 353 134 694 270 849C294 882 320 904 339 914C400 914 481 796 481 626C481 469 400 353 303 353Z
+    M1024 488C948 488 938 739 1026 739C1098 727 1100 505 1024 488Z"/>
+  <path fill="url(#tube)" d="M287 355C437 194 538 470 766 537C911 588 953 476 1024 488C944 501 941 721 1026 739C969 758 914 657 787 704C631 747 509 992 339 914C401 914 481 796 481 626C481 469 400 342 287 355Z"/>
+  <g fill="url(#rim)">
+    <path d="M287 355Q304 337 326 324C430 330 532 451 527 632C524 773 459 905 382 928Q358 925 339 914C401 914 481 796 481 626C481 469 400 342 287 355Z"/>
+    <path fill="white" d="M543 363C708 510 708 718 552 862L646 793C730 684 721 544 632 446Z"/>
+    <path fill="white" d="M795 535C838 581 838 657 801 701L827 695C862 655 857 589 821 539Z"/>
+    <path d="M976 495C925 550 925 682 984 737Q1005 744 1026 739C945 719 943 512 1024 488Q999 483 976 495Z"/>
+  </g>
+</svg>

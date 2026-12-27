@@ -42,3 +42,22 @@ fs.writeFileSync(
   'dist/crypto-licenses.txt',
   cryptoPackages.map(name => name + '\n\n' + fs.readFileSync('node_modules/' + name + '/LICENSE', 'utf8')).join('\n'),
 );
+
+// Pin the offline shell to one build, even during a rolling deployment.
+const { createHash } = require('node:crypto');
+const shell = [
+  '/', '/app.css', '/assets/manifest.webmanifest', '/assets/mark.svg', '/assets/waves.svg',
+  '/assets/icon-180.png', '/assets/icon-192.png', '/assets/icon-512.png',
+  '/dist/base.css', '/dist/icons.css', '/dist/manrope.woff2', '/dist/fa-solid-900.woff2',
+  '/dist/index-ui.js', '/dist/media-worker.js', '/dist/license-reader.js',
+  '/dist/license-reader.css', '/dist/license.txt',
+];
+const integrity = Object.fromEntries(shell.map(url => {
+  const bytes = fs.readFileSync(url === '/' ? 'index.html' : url.slice(1));
+  return [url, 'sha256-' + createHash('sha256').update(bytes).digest('base64')];
+}));
+const worker = fs.readFileSync('scripts/service-worker.js', 'utf8');
+const version = createHash('sha256').update(JSON.stringify(integrity)).update(worker).digest('hex');
+fs.writeFileSync('dist/sw.js',
+  'const version = ' + JSON.stringify(version) + ';\n' +
+  'const integrity = ' + JSON.stringify(integrity) + ';\n' + worker);

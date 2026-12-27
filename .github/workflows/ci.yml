@@ -36,7 +36,7 @@ jobs:
           mkdir release
           tar -czf "release/wormhole-rtc-v$version.tar.gz" \
             package.json package-lock.json server.js index.html status.html app.css license-reader.css \
-            assets dist scripts/build.js scripts/pdf.mjs scripts/markdown-print.css *.mjs index-ui.js media-worker.js wormhole-rtc.js \
+            assets dist scripts/icons.mjs scripts/service-worker.js scripts/build.js scripts/pdf.mjs scripts/markdown-print.css *.mjs index-ui.js media-worker.js wormhole-rtc.js \
             README.md LICENSE.md SECUREMODE.md ROADMAP.md PQC-MIGRATION.md TODO.md docs test
           cd release
           sha256sum *.tar.gz > SHA256SUMS

@@ -1,11 +1,13 @@
 # Wormhole RTC implementation checklist
 
-Updated: 2026-12-24
+Updated: 2026-12-27
 
 See the [roadmap](ROADMAP.md) for the v2 release checks and the decision to defer Go Secure.
 
 ## Current State
 
+- [X] [Installable PWA](README.md#install-as-an-app) with standalone launch, offline home screen and online recovery
+- [X] [Public files only in the offline cache](SECUREMODE.md#browser-storage-and-offline-startup), with integrity checks and updates that wait for open clients to close
 - [X] Root route serves the main responsive messenger UI (`/` -> `index.html`)
 - [X] WebSocket signaling server with ephemeral mailbox behavior
 - [X] Peer-to-peer chat over WebRTC data channels
@@ -43,7 +45,7 @@ See the [roadmap](ROADMAP.md) for the v2 release checks and the decision to defe
 - [ ] Basic admin health endpoint authentication for non-public deployments
 - [ ] Accessibility pass (keyboard navigation, labels, contrast, reduced motion)
 - [ ] Internationalization support for UI strings
-- [ ] PWA mode for installable offline-ready shell
+- [ ] Verify installation, offline startup, cache contents and updates after calls on physical desktop and mobile devices
 
 ## Security and Privacy Follow-ups
 

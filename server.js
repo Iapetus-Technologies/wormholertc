@@ -7,7 +7,7 @@ const WebSocket = require('ws');
 const path = require('path');
 const os = require('os');
 
-if (!require("node:fs").existsSync(path.join(__dirname,"dist","index-ui.js"))) require("./scripts/build");
+if (!require("node:fs").existsSync(path.join(__dirname,"dist","sw.js"))) require("./scripts/build");
 const app = express();
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server, path:'/v2', maxPayload:65536 });
@@ -76,6 +76,7 @@ app.get('/status', (req, res) => {
     res.sendFile(path.join(__dirname, 'status.html'));
 });
 
+app.get('/sw.js', (req, res) => res.sendFile(path.join(__dirname, 'dist', 'sw.js')));
 app.use('/dist', express.static(path.join(__dirname,'dist')));
 app.use('/assets', express.static(path.join(__dirname,'assets')));
 app.get('/app.css', (req,res) => res.sendFile(path.join(__dirname,'app.css')));

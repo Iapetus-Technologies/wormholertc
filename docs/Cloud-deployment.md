@@ -97,6 +97,28 @@ Use browser diagnostics or [WebRTC statistics](https://www.w3.org/TR/webrtc-stat
 
 > **After adding TURN**   Repeat both relay-only trials. Require a selected relay path and successful content delivery. Restore normal ICE policy and check that direct connections still work.
 
+## Deploy and verify the PWA
+
+Wormhole RTC is a Progressive Web App (PWA). A cached home screen can open even during a service outage. Monitor the live service and test a new pairing to verify availability.
+
+### Publish one complete build
+
+1. Run `npm ci` and `npm run build` with Node.js 22 and development dependencies, or use a complete prebuilt release. Rebuild after changing any public file in the list in [scripts/build.js](../scripts/build.js).
+2. Serve the app at the root of a dedicated HTTPS origin. The Node server exposes `dist/sw.js` at `/sw.js`. Keep that URL stable and serve JavaScript directly. Serve `/assets/manifest.webmanifest`, the icons, `/app.css`, `/` and the matching `/dist/` files from the same origin.
+3. Publish these files together. Allow credential-free reads of the public shell. Avoid login redirects, HTML injection, automatic minification or other changes to the response body. The worker verifies each file against its build-time digest. Missing or mismatched assets prevent installation.
+4. Preserve the server’s cache headers and avoid stale proxy copies of `/sw.js`. A waiting update activates after all clients using the old worker close. Older Wormhole caches are then removed. For rollback, deploy a complete known-good build and allow the same update cycle.
+
+### Check the release in a fresh browser profile
+
+| Check | Expected result |
+|---|---|
+| Open the site online and inspect the manifest and worker. | The manifest starts at `/`, icons load and the worker activates with root scope. Install from the browser menu where supported. |
+| Close the app, go offline and reopen it. | The home screen explains why pairing is disabled. Returning online enables the controls. Verify pairing with a second browser. |
+| Inspect Cache Storage before and after chat, file transfer and a call. | The `wormhole-rtc-shell-` cache contains only the listed public URLs. No query variants, status responses, invitations or conversation data appear. Check [refresh recovery](../SECUREMODE.md#refresh-recovery) separately in tab session storage. |
+| Deploy a changed build during a call and trigger an update check. | The call continues on the active build. After the session, close all app windows and tabs, allow activation to finish and reopen. Verify the new build and removal of the old cache. |
+
+Run `npm test` with Chromium installed for local coverage. If an update fails, inspect worker installation errors and compare the response bodies with the deployed build. A working cached page can mask a failed update. Test in a fresh profile before clearing site data on a user’s device.
+
 ## Run the local experiment
 
 From the v2 source root with Node.js 22 and port 18143 available, run the following commands.

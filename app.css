@@ -26,6 +26,7 @@ body:after {
   top: 62%;
   opacity: 0.6;
 }
+.app-header img { border-radius: 22%; height: auto; }
 .app-shell {
   position: relative;
   z-index: 1;
@@ -149,7 +150,9 @@ small i {
   border: 0;
   box-shadow: 0 8px 20px #2d54ff30;
 }
-.actions button:hover {
+#offline-message:not([hidden]) + p { display: none; }
+.actions button:disabled { opacity: .55; cursor: not-allowed; }
+.actions button:enabled:hover {
   transform: translateY(-2px);
 }
 #choose-mode small,

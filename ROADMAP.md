@@ -1,6 +1,6 @@
 # Wormhole RTC roadmap
 
-**24 December 2026 · Iapetus Technologies LLC**
+**27 December 2026 · Iapetus Technologies LLC**
 
 ## Decision
 
@@ -39,7 +39,7 @@ The final column is a proposal. Every proposed enhancement inherits the current 
 
 1. **Validate the release.** Repeat `npm ci`, `npx playwright install --with-deps chromium` and `npm test` on a clean runner. Check package contents, notices, SHA-256 manifest, fresh installation and the version at `/api/status`. Document a rollback that preserves the v2 protocol.
 2. **Validate hosting.** Choose managed HTTPS or a reverse proxy with automated certificate renewal. Confirm HTTPS redirects, WSS upgrades at `/v2`, proxy headers, restricted backend access and renewal monitoring. Test which TLS group and certificate chain are actually negotiated. Hybrid TLS still includes classical cryptography. Do not claim a PQ-only transport based on TLS 1.3 or the application's ML-KEM label.
-3. **Improve reliability and accessibility.** Prioritize mobile audio, backgrounding, screen readers, keyboard use, permissions and transfers under memory pressure. Test restrictive networks before deciding on TURN relay support. Document relay cost, privacy and retention implications first.
+3. **Improve reliability and accessibility.** Prioritize mobile audio, backgrounding, screen readers, keyboard use, permissions and transfers under memory pressure. Test direct connections on restrictive networks before adding optional TURN support. Document relay cost, privacy and retention implications first.
 4. **Review security and operational controls.** Assess origin integrity, abuse controls, metadata exposure, logs and status endpoint access. Publish supported browser and deployment configurations with their test dates. Resolve material findings before recommending high-risk use.
 
 ## Cloud connectivity backlog
@@ -50,8 +50,16 @@ The [cloud chapter](docs/Cloud-deployment.md) and [local experiment](docs/connec
 |---|---|---|
 | Before Azure deployment | Correct the ZIP working directory in `scripts/deploy-azure.sh`. Stage only intended files and choose a supported build and dependency installation strategy. | Inspect the archive root for server.js, package files, HTML and dist. Start from a clean staging deployment, check HTTPS and WSS, then pair two clients. |
 | Before scaling out | Keep one signaling process until room routing or shared state and forwarding are implemented. | Two browsers routed to separate workers can bind the same room, exchange records and clean up after expiry or disconnect. |
-| For restrictive networks | Decide on managed or self-hosted TURN, region coverage, spending limits and privacy terms. Add short-lived, scoped relay access and shared ICE configuration for data and calls. | Force relay-only in staging. Verify a relay candidate is selected on each connection and confirm file integrity, bidirectional media and screen sharing. Test credential renewal, expiry, abuse controls and relay outage. |
+| For restrictive networks | Add a server setting for TURN fallback, **off by default**. Apply it to both data and calls. With TURN enabled, prefer direct connections. Decide on managed or self-hosted TURN, region coverage, spending limits and privacy terms. Add short-lived, scoped relay access and shared ICE configuration for data and calls. | With the setting unset or disabled, verify no TURN credentials are issued and blocked direct connections fail without relaying. With TURN enabled, verify direct connections still work and force relay-only in staging. Verify a relay candidate is selected on each connection and confirm file integrity, bidirectional media and screen sharing. Test credential renewal, expiry, abuse controls and relay outage. |
 | Diagnostics and recovery | Distinguish signaling, ICE, browser support and permission failures. Design reconnect or ICE restart after network changes, accounting for the closed pairing socket. | Repeat across home Wi-Fi, mobile data, VPN and approved enterprise networks. Record path types and outcomes without IPs, credentials or raw session descriptions. |
+
+## Progressive Web App (PWA)
+
+The [installable app](README.md#install-as-an-app) includes a standalone manifest, icons, offline startup and versioned caching of public assets. New pairings and reconnections require the signaling server. Updates wait for existing windows to close.
+
+Chromium reported no installability errors. [Offline tests](test/pwa.test.js) cover launch and online recovery. The [conversation test](test/browser.test.js) compares cached URLs before pairing and during a call after chat and file transfer. See [browser storage boundaries](SECUREMODE.md#browser-storage-and-offline-startup) and [deployment checks](docs/Cloud-deployment.md#deploy-and-verify-the-pwa).
+
+Remaining checks on physical devices include desktop and mobile installation, offline launch, returning online and updating after a call. Verify background behavior separately because mobile operating systems may suspend calls.
 
 ## Go Secure backlog
 

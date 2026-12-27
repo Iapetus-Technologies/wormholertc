@@ -15,7 +15,7 @@ header,footer,.eyebrow,figcaption,.n{font-size:calc(11.4px - var(--type-reductio
 header,footer{display:flex;justify-content:space-between;align-items:center}
 header{padding-bottom:14px;border-bottom:1px solid #cbd6ef;margin-bottom:38px}
 header span{display:flex;align-items:center;gap:9px;letter-spacing:-.25px;text-transform:none;font-size:calc(16px - var(--type-reduction))}
-header img{width:27px}
+header img{width:27px;border-radius:22%}
 footer{position:absolute;bottom:41px;left:64px;right:64px;border-top:1px solid #cbd6ef;padding-top:13px;font-size:calc(10.8px - var(--type-reduction));letter-spacing:.6px;color:#506080}
 .eyebrow,.n,a,header b,figcaption{color:#3054d2}
 a{text-underline-offset:3px}
@@ -119,7 +119,7 @@ pre{padding:12px 18px;margin:10px 0 12px;line-height:1.42}
 <g fill="#a7f9ff"><path id="spark" d="M0 -13 Q1 -1 12 0 Q1 1 0 13 Q-1 1 -12 0 Q-1 -1 0 -13" transform="translate(166 148)"/><use href="#spark" x="460" y="205"/><circle cx="148" cy="188" r="3"/><circle cx="649" cy="333" r="2"/></g>
 </svg>
 <div class="eyebrow">Inside this guide</div>
-<p class="tag">Features &nbsp; / &nbsp; Installation &nbsp; / &nbsp; Cloud hosting &nbsp; / &nbsp; PQC case study</p>
+<p class="tag">Features &nbsp; / &nbsp; PWA &nbsp; / &nbsp; Installation &nbsp; / &nbsp; Cloud hosting &nbsp; / &nbsp; PQC case study</p>
 <footer>© 2026 Iapetus Technologies LLC <span>December 2026 &nbsp; · &nbsp; 2.0.0 development candidate</span></footer>
 </section>
 <section id="overview" data-topic="The service">
@@ -175,6 +175,18 @@ pre{padding:12px 18px;margin:10px 0 12px;line-height:1.42}
 </div>
 <aside><strong>Security scope for 2.0.0.</strong> This development candidate has passed local functional tests. Independent cryptographic review is pending. The application’s post-quantum key exchange does not guarantee post-quantum HTTPS, certificates or browser transports.</aside>
 </section>
+<section id="pwa" data-topic="Install the app">
+<div class="eyebrow">For both participants &nbsp; / &nbsp; Progressive Web App</div>
+<h2>Open Wormhole from your home screen</h2>
+<p class="lead">Use a regular browser tab or install Wormhole RTC as a Progressive Web App (PWA). Both use the same direct connections and privacy settings.</p>
+<div class="steps">
+<article><h3>Install while online</h3><p>Open the HTTPS site. Choose <strong>Install app</strong> in a supported browser. On iPhone or iPad, use Safari’s <strong>Share → Add to Home Screen</strong>. The icon opens the home screen without an invitation.</p></article>
+<article><h3>When you’re offline</h3><p>After the browser saves the app files, you can open the home screen offline. Reconnect to create an invitation, join or recover a session. Mobile devices may suspend calls in the background.</p></article>
+<article><h3>What stays on this device?</h3><p>Even a regular visit can save the public interface, scripts, fonts, icons and license. The offline cache excludes invitations, keys, chats, files and calls. Refresh recovery separately uses tab storage for a recovery credential and up to 100 recent text messages.</p></article>
+<article><h3>Finish a session on a shared device</h3><p>Choose <strong>Disconnect</strong> before leaving. Clear copied codes and delete unwanted downloads separately. To remove the offline copy, close the app and clear site data for this site. You’ll need a connection to load it again.</p></article>
+</div>
+<aside><strong>Getting updates.</strong> A downloaded update waits while the old version is in use. After your session, close all Wormhole tabs and app windows. Give the browser a moment to activate the update before reopening.</aside>
+</section>
 <section id="install" data-topic="Installation">
 <div class="eyebrow">For the host &nbsp; / &nbsp; Local setup</div>
 <h2>Run your first session locally</h2>
@@ -213,7 +225,7 @@ node server.js</pre></article>
 </div>
 <aside><strong>Hosting boundary.</strong> The Node service does not issue certificates. Verify TLS at your public endpoint.</aside>
 </section>
-<section id="cloud" class="cloud" data-topic="Cloud deployment  /  1 of 4">
+<section id="cloud" class="cloud" data-topic="Cloud deployment  /  1 of 5">
 <div class="eyebrow">Wormhole RTC &nbsp; / &nbsp; Deploying version 2.0.0</div>
 <h2>Both people can reach the site.<br>Can they reach each other?</h2>
 <p class="lead">A traveler on hotel Wi-Fi and a colleague behind a firewall can both open the site. Their browsers still need a route to each other.</p>
@@ -231,7 +243,7 @@ node server.js</pre></article>
 <p>Hosting the app near users can speed up page loads and pairing. Once connected, the direct route between the two networks determines call quality. If you add a relay, its location and transit links will also matter.</p>
 <aside><strong>Before scaling out</strong> &nbsp; Route both sockets by room or add a shared room registry and cross-instance message forwarding. Test with two independent clients.</aside>
 </section>
-<section id="networks" class="cloud" data-topic="Cloud deployment  /  2 of 4">
+<section id="networks" class="cloud" data-topic="Cloud deployment  /  2 of 5">
 <div class="eyebrow">Network conditions</div>
 <h2>Where a direct connection can fail</h2>
 <p class="lead">A home router, mobile carrier and corporate VPN can each change which addresses a browser can reach. The result depends on both ends of the conversation.</p>
@@ -249,7 +261,7 @@ node server.js</pre></article>
 <p>Both the data connection in <code>wormhole-rtc.js</code> and the call connection in <code>index-ui.js</code> use <code>stun:stun.l.google.com:19302</code>. This is an external address-discovery dependency. Neither connection has a TURN relay configured.</p>
 <aside><strong>Operator guidance</strong> &nbsp; Opening more ports on the web server will not create a relay. Users should leave their firewalls enabled and follow their organization’s network policy.</aside>
 </section>
-<section id="relay" class="cloud" data-topic="Cloud deployment  /  3 of 4">
+<section id="relay" class="cloud" data-topic="Cloud deployment  /  3 of 5">
 <div class="eyebrow">Proposed extension &nbsp; / &nbsp; Not included in 2.0.0</div>
 <h2>When the service needs a relay</h2>
 <p class="lead">A <a href="https://www.rfc-editor.org/rfc/rfc8656.html">TURN server</a> gives browsers another route. When direct checks fail, ICE can select a relay candidate and send encrypted traffic through that server.</p>
@@ -264,7 +276,7 @@ node server.js</pre></article>
 <p>Keep application encryption active on relayed paths. A relay sees network addresses, packet timing and volume. Review provider locations, logging and retention. Budget for traffic in both directions, especially video, screen sharing and large files.</p>
 <aside><strong>Capacity example</strong> &nbsp; If each peer sends 1 Mbit/s through one relay for an hour, the relay sends about 0.9 GB and receives another 0.9 GB, before overhead. Check how the provider meters traffic.</aside>
 </section>
-<section id="field-test" class="cloud" data-topic="Cloud deployment  /  4 of 4">
+<section id="field-test" class="cloud" data-topic="Cloud deployment  /  4 of 5">
 <div class="eyebrow">Deployment acceptance test</div>
 <h2>Test the paths separately</h2>
 <p class="lead">Start with two browsers on one machine. Repeat on separate networks before promising connectivity to remote users.</p>
@@ -282,6 +294,18 @@ node server.js</pre></article>
 <p>Test home broadband against mobile data, then an approved workplace network. Check HTTPS, the <code>/v2</code> upgrade and pairing. Send a file and save it. Verify two-way sound, video and screen sharing on supported devices. Repeat after switching networks.</p>
 <p>Use browser diagnostics or <a href="https://www.w3.org/TR/webrtc-stats/">WebRTC statistics</a> to identify the selected candidate pair for data and media separately. Record route types and outcomes. Omit IP addresses, invitation codes, credentials and raw session descriptions.</p>
 <aside><strong>After adding TURN</strong> &nbsp; Repeat both relay-only trials. Require a selected relay path and successful content delivery. Restore normal ICE policy and check that direct connections still work.</aside>
+</section>
+<section id="cloud-pwa" class="cloud" data-topic="Cloud deployment  /  5 of 5">
+<div class="eyebrow">For the host &nbsp; / &nbsp; Progressive Web App</div>
+<h2>Deploy and verify the PWA</h2>
+<p class="lead">The home screen can open during an outage. Check the live service and pair two browsers to confirm that users can connect.</p>
+<div class="steps">
+<article><h3>Publish one build</h3><p>Run <code>npm ci</code> and <code>npm run build</code> with development dependencies or use a prebuilt release. Serve the app at the root of a dedicated HTTPS origin. The server exposes <code>dist/sw.js</code> at <code>/sw.js</code>. Publish it with the matching HTML, CSS, manifest, icons and bundles.</p></article>
+<article><h3>Preserve the public files</h3><p>The worker requests the files listed in <code>scripts/build.js</code> without credentials and checks their SHA-256 digests. Redirects, missing files and proxy rewriting can prevent installation. Check the worker in a fresh browser profile to catch failures hidden by an older copy.</p></article>
+<article><h3>Check offline startup and privacy</h3><p>Open the site online, wait for worker activation, then reopen offline. Pairing should be disabled. Reconnect and test a chat, transfer and call. Inspect Cache Storage for public files only. Status responses, query URLs and private data should be absent. Refresh recovery uses separate tab storage.</p></article>
+<article><h3>Test an update during a call</h3><p>Deploy a changed build and trigger an update check. The call should continue. End the session, close all app windows and tabs, then allow activation to finish. Reopen and confirm that the new version replaced the previous cache.</p></article>
+</div>
+<aside><strong>Rollback.</strong> Restore a complete known-good build. Allow the same update cycle. Avoid mixing a previous worker with newer assets.</aside>
 </section>
 <section id="help" data-topic="Help and licensing">
 <div class="eyebrow">Quick reference</div>

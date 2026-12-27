@@ -4,6 +4,8 @@ This document describes how to enable free, automatic HTTPS certificates for you
 
 ---
 
+For the [installable app](README.md#install-as-an-app), serve the root page, `/sw.js`, `/assets/` and `/dist/` on the same HTTPS origin. Preserve WebSocket upgrades at `/v2`. After enabling TLS, run the [PWA deployment checks](docs/Cloud-deployment.md#deploy-and-verify-the-pwa). A cached home screen can open even when signaling is unreachable.
+
 ## 1. Choose a Let's Encrypt Integration Method
 
 - **Recommended:** Use the popular Greenlock or Certbot with a reverse proxy (like Nginx or Caddy).
